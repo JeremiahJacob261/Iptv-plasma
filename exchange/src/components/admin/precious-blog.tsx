@@ -86,7 +86,7 @@ export default function PreciousBlog() {
   }
 
   return <section className="admin-section pm-admin-section">
-    <div className="admin-section-head"><div><h1>Market Blog</h1><p>Create, preview and publish articles for the public Market Blog.</p></div><a href="/market-blog/" target="_blank" rel="noreferrer">View public blog</a></div>
+    <div className="admin-section-head"><div><h1>Team Blog</h1><p>Create, preview and publish articles for the public Team Blog.</p></div><a href="/market-blog/" target="_blank" rel="noreferrer">View public blog</a></div>
     <div className="pm-admin-layout">
       <aside className="admin-panel pm-admin-list"><div className="admin-panel-head"><h2>Articles</h2><button type="button" onClick={newPost} disabled={isBusy}><FilePlus2 size={16} />New article</button></div>
         {isLoading && <p className="admin-notice">Loading articles…</p>}

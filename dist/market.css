@@ -116,3 +116,32 @@
   .market-heading { display: block; }
   .market-heading p { margin-top: 8px; }
 }
+
+.market-periods {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 12px 6px;
+}
+
+.market-periods button {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--pm-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.market-periods button:hover,
+.market-periods button[aria-pressed="true"] {
+  background: var(--pm-surface-raised);
+  color: var(--pm-text);
+}
+
+.market-periods button[aria-pressed="true"] { border-color: var(--pm-line); }
+.market-periods button:focus-visible { outline: 2px solid var(--pm-accent); outline-offset: -2px; }
+.market-plot { min-height: 230px; color: var(--pm-muted); }
+.market-plot iframe { pointer-events: none; }

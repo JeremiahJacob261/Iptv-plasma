@@ -137,7 +137,7 @@ export default function AdminDashboard() {
         { id: "iptv", label: "IPTV analytics", Icon: Tv },
         { id: "exchange", label: "Exchange", Icon: ArrowLeftRight },
         { id: "audience", label: "Visitor geography", Icon: Globe },
-        { id: "metals", label: "Metals blog", Icon: FileText },
+        { id: "metals", label: "Team Blog", Icon: FileText },
     ] as const;
 
     return (
