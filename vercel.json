@@ -10,8 +10,8 @@
   },
   "rewrites": [
     {
-      "source": "/precious-metals/blog/:slug",
-      "destination": "/precious-metals/article/index.html?slug=:slug"
+      "source": "/market-blog/:slug",
+      "destination": "/market-blog/article/index.html?slug=:slug"
     },
     {
       "source": "/exchange/privacy-policy",
@@ -67,6 +67,21 @@
     }
   ],
   "redirects": [
+    {
+      "source": "/precious-metals/blog/:slug",
+      "destination": "/market-blog/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/precious-metals/blog/",
+      "destination": "/market-blog/",
+      "permanent": true
+    },
+    {
+      "source": "/precious-metals/",
+      "destination": "/market/",
+      "permanent": true
+    },
     {
       "source": "/iptv",
       "destination": "/",

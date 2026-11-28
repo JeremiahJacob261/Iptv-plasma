@@ -1,6 +1,6 @@
 (() => {
   const escapeText = value => String(value ?? '');
-  const postHref = slug => `/precious-metals/blog/${encodeURIComponent(slug)}`;
+  const postHref = slug => `/market-blog/${encodeURIComponent(slug)}`;
   const dateText = value => {
     if (!value) return 'PlasmaX';
     const date = new Date(value);
@@ -31,7 +31,7 @@
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Articles could not be loaded.');
       container.replaceChildren();
-      if (!data.posts?.length) { const empty = document.createElement('p'); empty.className = 'pm-post-empty'; empty.textContent = 'New metals articles will appear here.'; container.append(empty); return; }
+      if (!data.posts?.length) { const empty = document.createElement('p'); empty.className = 'pm-post-empty'; empty.textContent = 'No articles have been published yet.'; container.append(empty); return; }
       (container.classList.contains('pm-post-grid-wide') ? data.posts : data.posts.slice(0, 3)).forEach(post => container.append(card(post)));
     } catch {
       container.replaceChildren(); const error = document.createElement('p'); error.className = 'pm-post-empty'; error.textContent = 'Articles are temporarily unavailable. Please check back soon.'; container.append(error);

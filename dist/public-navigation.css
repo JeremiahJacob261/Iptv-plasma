@@ -17,7 +17,7 @@
 #plasma-public-header button{border:0;background:transparent;color:#cfb0ed;cursor:pointer;min-width:44px;min-height:44px;padding:8px;border-radius:10px}
 #plasma-public-header button svg{display:block;width:24px;height:24px}
 #plasma-public-header :is(a,button):focus-visible{outline:2px solid #cfb0ed;outline-offset:2px}
-@media(width < 992px){
+@media(width < 1140px){
  #plasma-public-header .plasma-public-header-row{gap:12px;padding:18px 20px;max-width:1120px}
  #plasma-public-header .plasma-public-logo img{width:150px;height:auto;max-height:48px}
  #plasma-public-header .plasma-public-nav{flex:1;justify-content:flex-end}
@@ -35,7 +35,7 @@
 }
 
 /* Mobile layout must not inherit the old IPTV or exchange page header styles. */
-@media(width < 992px){
+@media(width < 1140px){
  #plasma-public-header{display:block;isolation:isolate;margin:0;padding:0;max-width:100%;overflow:visible}
  #plasma-public-header .plasma-public-header-row{box-sizing:border-box;width:100%;max-width:none;margin:0;min-width:0;justify-content:space-between}
  #plasma-public-header .plasma-public-logo{margin:0;padding:0;flex:0 1 auto;min-width:0}

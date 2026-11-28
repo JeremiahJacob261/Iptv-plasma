@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#191120">
+  <title>Market | PlasmaX</title>
+  <meta name="description" content="Check Gold, Bitcoin and the S&P 500 on PlasmaX.">
+  <link rel="icon" href="/assets/plasmax-mark.svg">
+  <link rel="stylesheet" href="/brand.css">
+  <link rel="stylesheet" href="/precious-metals.css">
+  <link rel="stylesheet" href="/market.css">
+  <script defer src="/brand.js"></script>
+  <script defer src="/market.js"></script>
+</head>
+<body class="pm-page">
+  <main class="pm-main market-main">
+    <section aria-labelledby="market-title">
+      <div class="market-heading">
+        <h1 id="market-title">Market</h1>
+        <p>Quotes in USD. Data may be delayed.</p>
+      </div>
+      <div class="market-grid">
+        <article class="market-card" data-symbol="OANDA:XAUUSD" aria-labelledby="market-gold">
+          <h2 id="market-gold">Gold</h2>
+          <div class="tradingview-widget-container">
+            <div class="tradingview-widget-container__widget"></div>
+            <div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/symbols/XAUUSD/?exchange=OANDA" target="_blank" rel="noopener noreferrer">Gold chart on TradingView</a></div>
+          </div>
+        </article>
+        <article class="market-card" data-symbol="COINBASE:BTCUSD" aria-labelledby="market-bitcoin">
+          <h2 id="market-bitcoin">Bitcoin</h2>
+          <div class="tradingview-widget-container">
+            <div class="tradingview-widget-container__widget"></div>
+            <div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/symbols/BTCUSD/?exchange=COINBASE" target="_blank" rel="noopener noreferrer">Bitcoin chart on TradingView</a></div>
+          </div>
+        </article>
+        <article class="market-card" data-symbol="OANDA:SPX500USD" aria-labelledby="market-spx">
+          <h2 id="market-spx">S&amp;P 500 <span class="market-source">OANDA CFD</span></h2>
+          <div class="tradingview-widget-container">
+            <div class="tradingview-widget-container__widget"></div>
+            <div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/symbols/SPX500USD/?exchange=OANDA" target="_blank" rel="noopener noreferrer">CFD chart on TradingView</a> · <a href="https://www.tradingview.com/symbols/SP-SPX/" target="_blank" rel="noopener noreferrer">Index quote</a></div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer class="pm-footer">
+    <a class="pm-brand" href="/"><img src="/assets/plasmax-mark.svg" alt=""><span>PlasmaX</span></a>
+    <nav aria-label="Footer navigation"><a href="/">Home</a><a href="/exchange/">Exchange</a><a href="/market-blog/">Market Blog</a></nav>
+  </footer>
+</body>
+</html>

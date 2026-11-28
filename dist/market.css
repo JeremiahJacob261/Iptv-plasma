@@ -1,0 +1,16 @@
+.market-main { padding: 48px 0; }
+.market-heading { margin-bottom: 24px; }
+.market-heading h1 { margin: 0; font-size: clamp(32px, 4vw, 44px); line-height: 1.15; letter-spacing: -.025em; }
+.market-heading p { margin: 8px 0 0; color: var(--pm-muted); line-height: 1.5; }
+.market-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.market-card { min-width: 0; border: 1px solid var(--pm-line); border-radius: 12px; background: var(--pm-surface); }
+.market-card h2 { margin: 0; padding: 16px 16px 0; font-size: 16px; font-weight: 650; }
+.market-source { margin-left: 4px; color: var(--pm-muted); font-size: 12px; font-weight: 500; }
+.market-card .tradingview-widget-container__widget { min-height: 230px; color: var(--pm-muted); }
+.market-card .tradingview-widget-container iframe { display: block; max-width: 100%; }
+.market-card .tradingview-widget-copyright { padding: 0 16px 14px; font-size: 12px; }
+.market-card a { color: var(--pm-accent); text-underline-offset: 3px; }
+@media (max-width: 760px) {
+  .market-main { padding-top: 32px; }
+  .market-grid { grid-template-columns: 1fr; gap: 12px; }
+}

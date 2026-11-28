@@ -48,7 +48,7 @@ export default function PreciousBlog() {
   }
 
   return <section className="admin-section pm-admin-section">
-    <div className="admin-section-head"><div><h1>Precious Metals blog</h1><p>Create, preview and publish articles for the public Metals section.</p></div><a href="/precious-metals/blog/" target="_blank" rel="noreferrer">View public blog</a></div>
+    <div className="admin-section-head"><div><h1>Market Blog</h1><p>Create, preview and publish articles for the public Market Blog.</p></div><a href="/market-blog/" target="_blank" rel="noreferrer">View public blog</a></div>
     <div className="pm-admin-layout">
       <aside className="admin-panel pm-admin-list"><div className="admin-panel-head"><h2>Articles</h2><button type="button" onClick={newPost}><FilePlus2 size={16} />New article</button></div>
         {isLoading && <p className="admin-notice">Loading articles…</p>}
@@ -73,7 +73,7 @@ export default function PreciousBlog() {
           <button type="button" className="pm-admin-secondary" onClick={() => setIsPreview(value => !value)}><Eye size={16} />{isPreview ? "Back to editor" : "Preview"}</button>
           <button type="button" className="pm-admin-secondary" onClick={() => void submit("save")} disabled={isSaving}><Save size={16} />{form.status === "published" ? "Save changes" : "Save draft"}</button>
           {form.status === "published" ? <button type="button" className="pm-admin-secondary" onClick={() => void submit("unpublish")} disabled={isSaving}><Undo2 size={16} />Unpublish</button> : <button type="button" className="pm-admin-primary" onClick={() => void submit("publish")} disabled={isSaving}><Send size={16} />Publish</button>}
-          {form.status === "published" && form.slug && <a className="pm-admin-secondary" href={`/precious-metals/blog/${encodeURIComponent(form.slug)}`} target="_blank" rel="noreferrer"><Globe2 size={16} />Open article</a>}
+          {form.status === "published" && form.slug && <a className="pm-admin-secondary" href={`/market-blog/${encodeURIComponent(form.slug)}`} target="_blank" rel="noreferrer"><Globe2 size={16} />Open article</a>}
         </div>
       </div>
     </div>
