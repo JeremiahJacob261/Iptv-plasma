@@ -148,3 +148,33 @@ body.pm-page {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+.pm-article-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid var(--pm-line);
+  color: var(--pm-muted);
+  font-size: 13px;
+}
+
+.pm-like-button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--pm-line);
+  border-radius: 8px;
+  background: var(--pm-surface);
+  color: var(--pm-accent);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.pm-like-button:hover,
+.pm-like-button[aria-disabled="true"] { background: var(--pm-surface-raised); }
+.pm-like-button:focus-visible { outline: 2px solid var(--pm-accent); outline-offset: 3px; }
+.pm-like-button[aria-disabled="true"],
+.pm-like-button:disabled { cursor: default; }

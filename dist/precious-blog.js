@@ -10,11 +10,69 @@
     const plain = escapeText(text).replace(/\s+/g, ' ').trim();
     return plain.length > 180 ? `${plain.slice(0, 177)}…` : plain;
   };
+  const hasImage = post => /^https:\/\//i.test(post.featuredImage) ||
+    /^\/api\/blog-image\?file=[a-f0-9-]{36}\.(?:jpg|png|webp)$/.test(post.featuredImage);
+
+  function stored(store, key, write = false) {
+    try {
+      if (write) window[store].setItem(key, '1');
+      return window[store].getItem(key) === '1';
+    } catch { return false; }
+  }
+
+  async function recordEvent(slug, event) {
+    const response = await fetch(`/api/precious-blog?slug=${encodeURIComponent(slug)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event }),
+      keepalive: true
+    });
+    if (!response.ok) throw new Error('Interaction could not be saved.');
+  }
+
+  function addArticleActions(container, post) {
+    const id = post.id || post.slug;
+    const readKey = `plasmax-blog-read:${id}`;
+    const likeKey = `plasmax-blog-like:${id}`;
+    if (!stored('sessionStorage', readKey)) {
+      void recordEvent(post.slug, 'reads').then(() => stored('sessionStorage', readKey, true)).catch(() => {});
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'pm-article-actions';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'pm-like-button';
+    const status = document.createElement('span');
+    status.setAttribute('role', 'status');
+    let liked = stored('localStorage', likeKey);
+    const showLikeState = () => {
+      button.textContent = liked ? 'Liked' : 'Like';
+      button.setAttribute('aria-disabled', String(liked));
+    };
+    showLikeState();
+    button.addEventListener('click', async () => {
+      if (liked || button.disabled) return;
+      button.disabled = true;
+      status.textContent = '';
+      try {
+        await recordEvent(post.slug, 'likes');
+        liked = true;
+        stored('localStorage', likeKey, true);
+        showLikeState();
+      } catch {
+        status.textContent = 'Could not save your like. Try again.';
+      } finally { button.disabled = false; }
+    });
+    actions.append(button, status);
+    container.append(actions);
+  }
+
   function card(post) {
     const link = document.createElement('a');
     link.className = 'pm-post-card';
     link.href = postHref(post.slug);
-    if (post.featuredImage && /^https:\/\//i.test(post.featuredImage)) {
+    if (hasImage(post)) {
       const image = document.createElement('img'); image.className = 'pm-post-image'; image.src = post.featuredImage; image.alt = ''; image.loading = 'lazy'; link.append(image);
     }
     const body = document.createElement('div'); body.className = 'pm-post-content';
@@ -49,10 +107,11 @@
       const date = document.createElement('p'); date.className = 'pm-article-meta'; date.textContent = `PlasmaX · ${dateText(post.publishedAt)}`;
       const title = document.createElement('h1'); title.textContent = post.title;
       container.append(date, title);
-      if (post.featuredImage && /^https:\/\//i.test(post.featuredImage)) { const image = document.createElement('img'); image.className = 'pm-article-image'; image.src = post.featuredImage; image.alt = ''; image.loading = 'eager'; container.append(image); }
+      if (hasImage(post)) { const image = document.createElement('img'); image.className = 'pm-article-image'; image.src = post.featuredImage; image.alt = ''; image.loading = 'eager'; container.append(image); }
       const content = document.createElement('div'); content.className = 'pm-article-content';
       String(post.content || '').split(/\n\s*\n/).filter(Boolean).forEach(chunk => { const paragraph = document.createElement('p'); paragraph.textContent = chunk; content.append(paragraph); });
       container.append(content);
+      addArticleActions(container, post);
       document.title = `${post.title} | PlasmaX`;
     } catch (error) { container.innerHTML = ''; const notice = document.createElement('p'); notice.className = 'pm-article-error'; notice.textContent = error.message || 'This article could not be found.'; container.append(notice); }
   }

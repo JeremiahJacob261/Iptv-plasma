@@ -3,9 +3,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { Eye, FilePlus2, Globe2, Save, Send, Undo2 } from "lucide-react";
 
-type Post = { id: string; title: string; slug: string; content: string; featuredImage: string; publishedAt: string; status: "published" | "draft"; updatedAt?: string };
-const blank = (): Post => ({ id: "", title: "", slug: "", content: "", featuredImage: "", publishedAt: new Date().toISOString().slice(0, 10), status: "draft" });
-const toDateInput = (value: string) => value ? new Date(value).toISOString().slice(0, 10) : "";
+type Post = { id: string; title: string; slug: string; content: string; featuredImage: string; publishedAt: string; status: "published" | "draft"; updatedAt?: string; createdAt?: string; reads?: number; likes?: number };
+const blank = (): Post => ({ id: "", title: "", slug: "", content: "", featuredImage: "", publishedAt: "", status: "draft" });
+function toDateInput(value: string) {
+  if (!value) return "";
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+const formatDate = (value?: string) => value ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "";
+const readImage = (file: File) => new Promise<string>((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result).split(",")[1]);
+  reader.onerror = () => reject(new Error("The image could not be opened."));
+  reader.readAsDataURL(file);
+});
 
 export default function PreciousBlog() {
   const [posts, setPosts] = useState<Post[]>([]);
@@ -13,6 +24,8 @@ export default function PreciousBlog() {
   const [isPreview, setIsPreview] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const isBusy = isSaving || isUploading;
   const [notice, setNotice] = useState("");
   const loadPosts = useCallback(async () => {
     setIsLoading(true);
@@ -31,16 +44,41 @@ export default function PreciousBlog() {
   const newPost = () => { setForm(blank()); setIsPreview(false); setNotice(""); };
   const update = (field: keyof Post, value: string) => setForm(current => ({ ...current, [field]: value }));
 
+  async function upload(file: File) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 3 * 1024 * 1024) {
+      setNotice("Choose a JPEG, PNG or WebP image up to 3 MB.");
+      return;
+    }
+    setIsUploading(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/blog-image", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: await readImage(file) })
+      });
+      if (response.status === 401) { window.location.replace("/admin/"); return; }
+      const data = await response.json();
+      if (!response.ok || !data.url) throw new Error(data.error || "The image could not be uploaded.");
+      update("featuredImage", data.url);
+      setNotice("Image uploaded. Save the article to keep it.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "The image could not be uploaded.");
+    } finally { setIsUploading(false); }
+  }
+
   async function submit(action: "save" | "publish" | "unpublish") {
+    const originalDate = posts.find(post => post.id === form.id)?.publishedAt || "";
+    const publishedAt = form.publishedAt === toDateInput(originalDate) ? originalDate : form.publishedAt ? new Date(form.publishedAt).toISOString() : "";
     setIsSaving(true); setNotice("");
     try {
       const response = await fetch("/api/admin/precious-blog", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, id: form.id, post: { ...form, publishedAt: form.publishedAt ? new Date(`${form.publishedAt}T12:00:00Z`).toISOString() : "" } })
+        body: JSON.stringify({ action, id: form.id, post: { ...form, publishedAt } })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Your changes could not be saved.");
-      setPosts(data.posts || []); setForm({ ...data.post, publishedAt: toDateInput(data.post.publishedAt) });
+      setForm({ ...data.post, publishedAt: toDateInput(data.post.publishedAt) });
+      void loadPosts();
       setNotice(action === "publish" ? "Article published." : action === "unpublish" ? "Article unpublished and saved as a draft." : "Draft saved.");
       setIsPreview(false);
     } catch (error) { setNotice(error instanceof Error ? error.message : "Your changes could not be saved."); }
@@ -50,10 +88,14 @@ export default function PreciousBlog() {
   return <section className="admin-section pm-admin-section">
     <div className="admin-section-head"><div><h1>Market Blog</h1><p>Create, preview and publish articles for the public Market Blog.</p></div><a href="/market-blog/" target="_blank" rel="noreferrer">View public blog</a></div>
     <div className="pm-admin-layout">
-      <aside className="admin-panel pm-admin-list"><div className="admin-panel-head"><h2>Articles</h2><button type="button" onClick={newPost}><FilePlus2 size={16} />New article</button></div>
+      <aside className="admin-panel pm-admin-list"><div className="admin-panel-head"><h2>Articles</h2><button type="button" onClick={newPost} disabled={isBusy}><FilePlus2 size={16} />New article</button></div>
         {isLoading && <p className="admin-notice">Loading articles…</p>}
         {!isLoading && posts.length === 0 && <p className="admin-notice">No articles yet. Start with a draft.</p>}
-        <div className="pm-admin-posts">{posts.map(post => <button key={post.id} type="button" className={form.id === post.id ? "selected" : ""} onClick={() => edit(post)}><span>{post.title || "Untitled"}</span><small>{post.status === "published" ? "Published" : "Draft"}</small></button>)}</div>
+        <p className="pm-admin-list-note">Reads count article opens once per browser tab.</p>
+        <div className="pm-admin-posts">{posts.map(post => <button key={post.id} type="button" className={form.id === post.id ? "selected" : ""} onClick={() => edit(post)} disabled={isBusy}><span>{post.title || "Untitled"}</span>
+          <small>{post.status === "published" ? (new Date(post.publishedAt).getTime() > Date.now() ? "Scheduled" : "Published") : "Draft"} · {(post.reads ?? 0).toLocaleString()} reads · {(post.likes ?? 0).toLocaleString()} likes</small>
+          {post.status === "published" && post.publishedAt && <small>{formatDate(post.publishedAt)}</small>}
+          {post.updatedAt && <small>Edited {formatDate(post.updatedAt)}</small>}</button>)}</div>
       </aside>
       <div className="admin-panel pm-admin-editor">
         <div className="admin-panel-head"><h2>{form.id ? "Edit article" : "New article"}</h2><span className={`pm-status-badge ${form.status}`}>{form.status === "published" ? "Published" : "Draft"}</span></div>
@@ -64,15 +106,23 @@ export default function PreciousBlog() {
         </article> : <div className="pm-admin-fields">
           <label>Title<input value={form.title} maxLength={180} onChange={event => update("title", event.target.value)} placeholder="A clear article title" /></label>
           <label>URL slug<input value={form.slug} maxLength={100} onChange={event => update("slug", event.target.value)} placeholder="article-url" /></label>
-          <label>Featured image URL<input type="url" value={form.featuredImage} onChange={event => update("featuredImage", event.target.value)} placeholder="https://…" /></label>
-          <label>Publication date<input type="date" value={form.publishedAt} onChange={event => update("publishedAt", event.target.value)} /></label>
+          <div className="pm-admin-image">
+            <label>Featured image (optional)<input type="file" accept="image/jpeg,image/png,image/webp" disabled={isBusy} onChange={event => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file) void upload(file);
+            }} /></label>
+            <small>{isUploading ? "Uploading image…" : "JPEG, PNG or WebP · Up to 3 MB"}</small>
+            {form.featuredImage && <div><img src={form.featuredImage} alt="Current featured image" /><button type="button" className="pm-admin-secondary" disabled={isBusy} onClick={() => update("featuredImage", "")}>Remove image</button></div>}
+          </div>
+          <label>Publication date<input type="datetime-local" value={form.publishedAt} onChange={event => update("publishedAt", event.target.value)} /></label>
           <label className="pm-content-field">Article content<textarea value={form.content} maxLength={30000} onChange={event => update("content", event.target.value)} placeholder="Write the article here. Separate paragraphs with a blank line." rows={15} /><small>{form.content.length.toLocaleString()} / 30,000 characters · Plain text paragraphs</small></label>
         </div>}
         {notice && <p className="pm-admin-notice" role="status">{notice}</p>}
         <div className="pm-admin-actions">
           <button type="button" className="pm-admin-secondary" onClick={() => setIsPreview(value => !value)}><Eye size={16} />{isPreview ? "Back to editor" : "Preview"}</button>
-          <button type="button" className="pm-admin-secondary" onClick={() => void submit("save")} disabled={isSaving}><Save size={16} />{form.status === "published" ? "Save changes" : "Save draft"}</button>
-          {form.status === "published" ? <button type="button" className="pm-admin-secondary" onClick={() => void submit("unpublish")} disabled={isSaving}><Undo2 size={16} />Unpublish</button> : <button type="button" className="pm-admin-primary" onClick={() => void submit("publish")} disabled={isSaving}><Send size={16} />Publish</button>}
+          <button type="button" className="pm-admin-secondary" onClick={() => void submit("save")} disabled={isBusy}><Save size={16} />{form.status === "published" ? "Save changes" : "Save draft"}</button>
+          {form.status === "published" ? <button type="button" className="pm-admin-secondary" onClick={() => void submit("unpublish")} disabled={isBusy}><Undo2 size={16} />Unpublish</button> : <button type="button" className="pm-admin-primary" onClick={() => void submit("publish")} disabled={isBusy}><Send size={16} />Publish</button>}
           {form.status === "published" && form.slug && <a className="pm-admin-secondary" href={`/market-blog/${encodeURIComponent(form.slug)}`} target="_blank" rel="noreferrer"><Globe2 size={16} />Open article</a>}
         </div>
       </div>

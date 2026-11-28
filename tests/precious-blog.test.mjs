@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import adminHandler from '../api/admin-api.mjs';
+import imageHandler from '../api/blog-image.mjs';
 import publicHandler from '../api/precious-blog.mjs';
 import { makeSession } from '../lib/plasmax-admin.mjs';
 
@@ -21,8 +22,33 @@ test('authorized admin can draft, preview data, publish and unpublish while publ
   process.env.PLASMAX_SUPABASE_URL = 'https://database.test';
   process.env.PLASMAX_SUPABASE_SERVICE_KEY = 'test-service-key';
   storedPosts = [];
+  const counters = new Map();
+  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+YkioAAAAASUVORK5CYII=', 'base64');
+  let bucketCreated = false;
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(input);
+    if (url.pathname.startsWith('/storage/v1/')) {
+      if (url.pathname === '/storage/v1/bucket' && init.method === 'POST') {
+        assert.equal(JSON.parse(init.body).public, false);
+        bucketCreated = true;
+        return Response.json({});
+      }
+      if (url.pathname.startsWith('/storage/v1/bucket/')) return bucketCreated ? Response.json({ public: false }) : new Response(null, { status: 404 });
+      if (init.method === 'POST') { assert.deepEqual(init.body, image); return Response.json({}); }
+      return new Response(image);
+    }
+    const setting = url.searchParams.get('key') || '';
+    if (setting.startsWith('in.(')) return Response.json([...counters].map(([key, value]) => ({ key, value })));
+    if (init.method === 'POST' && JSON.parse(init.body).key.startsWith('plasmax_market_blog_')) {
+      const { key, value } = JSON.parse(init.body);
+      counters.set(key, value);
+      return Response.json([{ value }]);
+    }
+    if (setting.startsWith('eq.plasmax_market_blog_')) {
+      const key = setting.slice(3);
+      if (init.method === 'PATCH') counters.set(key, JSON.parse(init.body).value);
+      return Response.json(counters.has(key) ? [{ value: counters.get(key) }] : []);
+    }
     assert.equal(url.pathname, '/rest/v1/app_settings');
     if (init.method === 'PATCH') { storedPosts = JSON.parse(init.body).value; return Response.json(storedPosts.length ? [{ value: storedPosts }] : []); }
     if (init.method === 'POST') { storedPosts = JSON.parse(init.body).value; return Response.json([{ key: 'plasmax_precious_metals_blog_v1' }], { status: 201 }); }
@@ -34,11 +60,21 @@ test('authorized admin can draft, preview data, publish and unpublish while publ
   await adminHandler(request({ authenticated: false }), unauthorized);
   assert.equal(unauthorized.statusCode, 401);
 
+  const upload = response();
+  await imageHandler(request({ method: 'POST', body: { image: image.toString('base64') } }), upload);
+  assert.equal(upload.statusCode, 201);
+  const file = new URL(upload.payload.url, 'https://plasmax.test').searchParams.get('file');
+  const imageRequest = { ...request({ authenticated: false }), query: { file } };
+
   const draft = response();
-  await adminHandler(request({ method: 'POST', body: { action: 'save', post: { title: 'Gold basics', slug: 'gold-basics', content: 'A short guide.', featuredImage: '', publishedAt: '2026-11-27', status: 'draft' } } }), draft);
+  await adminHandler(request({ method: 'POST', body: { action: 'save', post: { title: 'Gold basics', slug: 'gold-basics', content: 'A short guide.', featuredImage: upload.payload.url, publishedAt: '2026-11-27', status: 'draft' } } }), draft);
   assert.equal(draft.statusCode, 200);
   const id = draft.payload.post.id;
   assert.equal(draft.payload.post.status, 'draft');
+
+  const privateImage = response();
+  await imageHandler(imageRequest, privateImage);
+  assert.equal(privateImage.statusCode, 404);
 
   const publicBefore = response();
   await publicHandler({ method: 'GET', query: {} }, publicBefore);
@@ -53,6 +89,21 @@ test('authorized admin can draft, preview data, publish and unpublish while publ
   await publicHandler({ method: 'GET', query: { slug: 'gold-basics' } }, publicArticle);
   assert.equal(publicArticle.statusCode, 200);
   assert.equal(publicArticle.payload.post.title, 'Gold basics');
+
+  const publishedImage = response();
+  await imageHandler(imageRequest, publishedImage);
+  assert.equal(publishedImage.headers['Content-Type'], 'image/png');
+  assert.deepEqual(publishedImage.payload, image);
+
+  for (const event of ['reads', 'reads', 'likes']) {
+    const interaction = response();
+    await publicHandler({ ...request({ method: 'POST', body: { event }, authenticated: false }), query: { slug: 'gold-basics' } }, interaction);
+    assert.equal(interaction.statusCode, 200);
+  }
+  const adminList = response();
+  await adminHandler(request(), adminList);
+  assert.equal(adminList.payload.posts[0].reads, 2);
+  assert.equal(adminList.payload.posts[0].likes, 1);
 
   const unpublish = response();
   await adminHandler(request({ method: 'POST', body: { action: 'unpublish', id } }), unpublish);
