@@ -12,12 +12,13 @@ for (const card of document.querySelectorAll('.market-card')) {
     locale: 'en',
     dateRange: '1M',
     colorTheme: 'dark',
-    isTransparent: false,
+    isTransparent: true,
     autosize: false,
     largeChartUrl: ''
   });
   embed.addEventListener('error', () => {
     const widget = container.querySelector('.tradingview-widget-container__widget');
+    widget.classList.add("market-chart-error");
     widget.textContent = 'Chart unavailable.';
   });
   container.append(embed);
