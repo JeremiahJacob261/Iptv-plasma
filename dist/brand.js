@@ -68,7 +68,7 @@
   const header=document.createElement('header');
   header.id='plasma-public-header';
   header.className='plasma-public-header';
-  const links=[['Exchange','/exchange/'],['Market','/market/'],['Team Blog','/market-blog/'],['Home','/'],['Countries','/countries/'],['Categories','/categories/'],['Languages','/languages/']];
+  const links=[['Exchange','/exchange/'],['Markets','/market/'],['Team Blog','/market-blog/'],['Home','/'],['Countries','/countries/'],['Categories','/categories/'],['Languages','/languages/']];
   const social=[['X','https://x.com/plasma1337x','x'],['Twitch','https://www.twitch.tv/plasma1337x','twitch']];
   const path=location.pathname.replace(/\/+$/,'')||'/';
   const onExchange=/^\/exchange(?:\/|$)/.test(path);
@@ -146,7 +146,7 @@
    if(list.querySelector('[data-plasmax-market-link]'))return;
    const exchangeItem=list.querySelector('[data-plasmax-exchange-link]');
    let anchor=exchangeItem;
-   for(const [label,href] of [['Market','/market/'],['Team Blog','/market-blog/']]){
+   for(const [label,href] of [['Markets','/market/'],['Team Blog','/market-blog/']]){
     const item=document.createElement('li');
     item.className='menu-item';
     item.dataset.plasmaxMarketLink='';

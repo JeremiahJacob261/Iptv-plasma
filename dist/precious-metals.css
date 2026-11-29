@@ -179,9 +179,9 @@ body.pm-page {
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid var(--pm-line);
+  border: 0;
   border-radius: 8px;
-  background: var(--pm-surface);
+  background: transparent;
   color: var(--pm-accent);
   font: inherit;
   font-weight: 650;
