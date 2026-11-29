@@ -41,7 +41,25 @@ function parsePlaylist(text, base = location.href) {
 const form = document.querySelector('#m3u-form');
 const DEFAULT_PLAYLIST = 'https://iptv-org.github.io/iptv/index.category.m3u';
 const KIDS_PLAYLIST = 'https://iptv-org.github.io/iptv/categories/kids.m3u';
-const PREFERRED_NEWS_FEED = 'https://tvsen6.aynaott.com/cnn/index.m3u8';
+// Start the featured feeds while the complete IPTV-org playlist downloads.
+const FEATURED_NEWS = [
+ { id: 'CNN.us@SD', name: 'CNN (720p)', group: 'News', logo: 'https://jiotvimages.cdn.jio.com/dare_images/images/CNN.png',
+   url: 'https://tvsen6.aynaott.com/cnn/index.m3u8', analyticsPublic: true },
+ { id: 'CNNInternational.us@NorthAmerica', name: 'CNN International North America (1080p)', group: 'News',
+   logo: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/CNN-International-Logo.svg/960px-CNN-International-Logo.svg.png',
+   url: 'https://d2sybdl23b9psq.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-bocx3i7bjz0dg/CNNFAST_GB.m3u8', analyticsPublic: true }
+];
+
+function prioritizeNews(playlist, includeFeatured) {
+ const byUrl = new Map(playlist.map(channel => [channel.url, channel]));
+ const featured = [];
+ for (const channel of FEATURED_NEWS) {
+  const entry = byUrl.get(channel.url);
+  if (entry || includeFeatured) featured.push(entry || { ...channel });
+  byUrl.delete(channel.url);
+ }
+ return [...featured, ...byUrl.values()];
+}
 let catalogPromise;
 const savedFavorites = store.get('iptv-favorites', []);
 let channels = [], hls, active, pageSize = 10, playAttempt = 0, loadAttempt = 0, playlistRequest, playTimeout;
@@ -65,13 +83,13 @@ async function fetchPlaylist(url, signal) {
  if (typeof data.text !== 'string') throw Error('The playlist server returned an invalid response. Please try again.');
  return data;
 }
-async function loadPlaylist(url, file, scroll = true, autoplay = false) {
+async function loadPlaylist(url, file, scroll = true, autoplay = false, keepPlaying = false) {
  const attempt = ++loadAttempt;
  const playAttemptAtStart = playAttempt;
  playlistRequest?.abort(); playlistRequest = new AbortController();
  const button = form?.querySelector('[type=submit]');
  if (button) { button.disabled = true; setControlLabel(button,'Loading…','arrow-path'); }
- message('Loading playlist…');
+ if (!keepPlaying) message('Loading playlist…');
  const sourceSelect = document.querySelector('#builtin-playlist');
  if (sourceSelect) sourceSelect.value = [...sourceSelect.options].some(option=>option.value===url) ? url : '';
  let nextChannels, publicPlaylist = false;
@@ -91,13 +109,14 @@ async function loadPlaylist(url, file, scroll = true, autoplay = false) {
   }
   nextChannels = parsePlaylist(text, base);
   if (publicPlaylist) nextChannels.forEach(channel => { channel.analyticsPublic = true; });
-  if (publicPlaylist && url === DEFAULT_PLAYLIST) {
-   const preferred = nextChannels.findIndex(channel => channel.id === 'CNN.us@SD' && channel.url === PREFERRED_NEWS_FEED);
-   if (preferred > 0) nextChannels.unshift(nextChannels.splice(preferred, 1)[0]);
-  }
   if (!nextChannels.length) throw Error('No playable channels were found. Try another M3U playlist or directory selection.');
+  if (publicPlaylist && url === DEFAULT_PLAYLIST) nextChannels = prioritizeNews(nextChannels, keepPlaying);
  } catch (error) {
   if (attempt !== loadAttempt) return;
+  if (keepPlaying) {
+   message('The complete channel list is unavailable. You can still watch the featured feeds.', true);
+   return;
+  }
   message(error.name === 'AbortError' ? 'The playlist took too long to respond. Please try again.' : error instanceof TypeError ? 'The playlist service could not be reached. Check your connection and try again.' : error.message, true);
   return;
  } finally {
@@ -106,6 +125,13 @@ async function loadPlaylist(url, file, scroll = true, autoplay = false) {
   }
  }
  if (attempt !== loadAttempt || !nextChannels) return;
+ if (keepPlaying) {
+  channels = nextChannels;
+  renderPlayer(false, true);
+  store.set('iptv-playlist', channels);
+  if (!active) message(channels.length + ' channels loaded. Select a channel to watch.');
+  return;
+ }
  const startAutomatically = autoplay && playAttempt === playAttemptAtStart;
  stopPlayback(false); channels = nextChannels; active = null; pageSize = 10;
  try {
@@ -133,7 +159,7 @@ function stopPlayback(showMessage = true) {
  }
  if (showMessage && document.querySelector('#stream-status')) { document.querySelector('#stream-status').textContent = 'Playback stopped.'; message(channels.length+' channels loaded. Playback stopped.'); }
 }
-function renderPlayer(scroll = true) {
+function renderPlayer(scroll = true, preserveSelection = false) {
  let panel = document.querySelector('#watch-player');
  if (!panel) {
   panel = document.createElement('section'); panel.id = 'watch-player'; panel.setAttribute('aria-label','IPTV channel player');
@@ -152,10 +178,18 @@ function renderPlayer(scroll = true) {
   panel.querySelector('#load-more-channels').addEventListener('click',()=>{pageSize+=10;renderChannels();});
 
  }
- const group = panel.querySelector('#channel-group'); group.replaceChildren(new Option('All Channels',''));
+ const group = panel.querySelector('#channel-group');
+ const currentGroup = group.value;
+ group.replaceChildren(new Option('All Channels', ''));
  [...new Set(channels.flatMap(x=>x.group.split(';')).filter(Boolean))].sort().forEach(x=>group.add(new Option(x,x)));
- panel.querySelector('#channel-search').value=''; panel.querySelector('#favorites-only').checked=false;
- panel.querySelector('#current-channel').textContent='Select a channel to watch'; panel.querySelector('#stream-status').textContent='';
+ if (preserveSelection) {
+  if ([...group.options].some(option => option.value === currentGroup)) group.value = currentGroup;
+ } else {
+  panel.querySelector('#channel-search').value = '';
+  panel.querySelector('#favorites-only').checked = false;
+  panel.querySelector('#current-channel').textContent = 'Select a channel to watch';
+  panel.querySelector('#stream-status').textContent = '';
+ }
  renderChannels(); if (scroll) safeScroll(panel);
 }
 function visibleChannels() {
@@ -271,7 +305,7 @@ async function playChannel(channel, skipped = 0, autoplay = false) {
   // A provider may allow the viewer's location while refusing the server's location.
   if(!feed._directTried&&!forceRelay(feed)){feed={...feed,_directTried:true};proxied=false;status.textContent='Trying the channel directly from your location…';await connect();return;}
   status.textContent='Checking other public feeds of this same channel…';
-  if(!alternatives)alternatives=channels.filter(item=>stationKey(item)===stationKey(channel)&&!tried.has(item.url));
+  if(!alternatives)alternatives=channels.filter(item=>stationKey(item)===stationKey(channel)&&!tried.has(item.url)&&(channel.id !== 'CNN.us@SD' || !/\[geo-blocked\]/i.test(item.name)));
   if(!current(epoch))return;
   const next=alternatives.find(item=>!tried.has(item.url));
   if(next&&tried.size<3){feed=next;tried.add(feed.url);proxied=forceRelay(feed);if(!proxied)feed={...feed,_directTried:true};status.textContent='Trying another public feed of '+channel.name+'…';await connect();return;}
@@ -332,6 +366,9 @@ function setupSourcePicker() {
  document.querySelector('#playlist-url').addEventListener('input',()=>{select.value='';});
 }
 if (form) {
+ const url = new URLSearchParams(location.search).get('playlist') || DEFAULT_PLAYLIST;
+ const startFeatured = url === DEFAULT_PLAYLIST;
+ if (startFeatured) channels = FEATURED_NEWS.map(channel => ({ ...channel }));
  setupSourcePicker();
  message('Loading channels…');
  renderPlayer(false);
@@ -343,11 +380,15 @@ if (form) {
   if(file&&!/\.m3u8?$/i.test(file.name)){message('Only M3U and M3U8 files are allowed.',true);return;}
   loadPlaylist(url,file,true,!file && url === KIDS_PLAYLIST);
  });
- const url=new URLSearchParams(location.search).get('playlist') || DEFAULT_PLAYLIST;
- document.querySelector('#playlist-url').value=url;
- // Download the HLS player while the playlist request is in flight.
- ensureHls().catch(()=>{});
- loadPlaylist(url, undefined, false, url === DEFAULT_PLAYLIST || url === KIDS_PLAYLIST);
+ document.querySelector('#playlist-url').value = url;
+ // Load the video library in parallel with the full directory.
+ ensureHls().catch(() => {});
+ if (startFeatured) {
+  void playChannel(channels[0], 0, true);
+  void loadPlaylist(url, undefined, false, false, true);
+ } else {
+  void loadPlaylist(url, undefined, false, url === KIDS_PLAYLIST);
+ }
 }
 function directoryStatus(item, text) {let status=document.querySelector('#directory-status');if(!status){status=document.createElement('p');status.id='directory-status';status.setAttribute('role','status');item.parentElement.before(status);}status.textContent=text;safeScroll(status);}
 async function openDirectory(item) {
