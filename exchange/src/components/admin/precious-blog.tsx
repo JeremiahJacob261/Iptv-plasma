@@ -105,7 +105,6 @@ export default function PreciousBlog() {
           <div>{(form.content || "Your article preview will appear here.").split(/\n\s*\n/).map((block, index) => <p key={index}>{block}</p>)}</div>
         </article> : <div className="pm-admin-fields">
           <label>Title<input value={form.title} maxLength={180} onChange={event => update("title", event.target.value)} placeholder="A clear article title" /></label>
-          <label>URL slug<input value={form.slug} maxLength={100} onChange={event => update("slug", event.target.value)} placeholder="article-url" /></label>
           <div className="pm-admin-image">
             <label>Featured image (optional)<input type="file" accept="image/jpeg,image/png,image/webp" disabled={isBusy} onChange={event => {
               const file = event.currentTarget.files?.[0];

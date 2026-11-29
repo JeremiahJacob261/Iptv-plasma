@@ -98,8 +98,8 @@
   async function loadArticle() {
     const container = document.querySelector('#pm-article');
     if (!container) return;
-    const slug = location.pathname.split('/').filter(Boolean).at(-1);
     try {
+      const slug = decodeURIComponent(location.pathname.split('/').filter(Boolean).at(-1));
       const response = await fetch(`/api/precious-blog?slug=${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } });
       const data = await response.json();
       if (!response.ok || !data.post) throw new Error(data.error || 'Article not found.');

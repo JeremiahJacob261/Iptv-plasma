@@ -67,10 +67,11 @@ test('authorized admin can draft, preview data, publish and unpublish while publ
   const imageRequest = { ...request({ authenticated: false }), query: { file } };
 
   const draft = response();
-  await adminHandler(request({ method: 'POST', body: { action: 'save', post: { title: 'Gold basics', slug: 'gold-basics', content: 'A short guide.', featuredImage: upload.payload.url, publishedAt: '2026-11-27', status: 'draft' } } }), draft);
+  await adminHandler(request({ method: 'POST', body: { action: 'save', post: { title: 'Gold basics', content: 'A short guide.', featuredImage: upload.payload.url, publishedAt: '2026-11-27', status: 'draft' } } }), draft);
   assert.equal(draft.statusCode, 200);
   const id = draft.payload.post.id;
   assert.equal(draft.payload.post.status, 'draft');
+  assert.equal(draft.payload.post.slug, 'gold-basics');
 
   const privateImage = response();
   await imageHandler(imageRequest, privateImage);
@@ -81,14 +82,15 @@ test('authorized admin can draft, preview data, publish and unpublish while publ
   assert.deepEqual(publicBefore.payload.posts, []);
 
   const publish = response();
-  await adminHandler(request({ method: 'POST', body: { action: 'publish', id, post: { ...draft.payload.post, publishedAt: '2026-11-27T12:00:00.000Z' } } }), publish);
+  await adminHandler(request({ method: 'POST', body: { action: 'publish', id, post: { ...draft.payload.post, title: 'Gold investing basics', publishedAt: '2026-11-27T12:00:00.000Z' } } }), publish);
   assert.equal(publish.statusCode, 200);
   assert.equal(publish.payload.post.status, 'published');
 
   const publicArticle = response();
   await publicHandler({ method: 'GET', query: { slug: 'gold-basics' } }, publicArticle);
   assert.equal(publicArticle.statusCode, 200);
-  assert.equal(publicArticle.payload.post.title, 'Gold basics');
+  assert.equal(publicArticle.payload.post.title, 'Gold investing basics');
+  assert.equal(publicArticle.payload.post.slug, 'gold-basics');
 
   const publishedImage = response();
   await imageHandler(imageRequest, publishedImage);
@@ -113,6 +115,10 @@ test('authorized admin can draft, preview data, publish and unpublish while publ
   const hiddenAgain = response();
   await publicHandler({ method: 'GET', query: { slug: 'gold-basics' } }, hiddenAgain);
   assert.equal(hiddenAgain.statusCode, 404);
+
+  const duplicate = response();
+  await adminHandler(request({ method: 'POST', body: { action: 'save', post: { title: 'Gold basics!', content: 'Another article.' } } }), duplicate);
+  assert.equal(duplicate.payload.post.slug, 'gold-basics-2');
 
   const invalidImage = response();
   await adminHandler(request({ method: 'POST', body: { action: 'save', post: { title: 'Unsafe image', slug: 'unsafe-image', content: 'Content', featuredImage: 'http://not-https.test/image.jpg' } } }), invalidImage);
