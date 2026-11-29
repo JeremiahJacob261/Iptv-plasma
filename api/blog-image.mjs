@@ -23,13 +23,21 @@ function storage(path, options = {}) {
   });
 }
 
+async function storageNotFound(response, code) {
+  if (response.status === 404) return true;
+  if (response.status !== 400) return false;
+  // Hosted Storage can wrap a 404 in a legacy HTTP 400 response.
+  const error = await response.json().catch(() => null);
+  return Number(error?.statusCode ?? error?.httpStatusCode) === 404 || error?.code === code;
+}
+
 async function ensureBucket() {
   const info = await storage(`bucket/${bucket}`);
   if (info.ok) {
     if ((await info.json()).public) throw new Error('Blog storage must be private');
     return;
   }
-  if (info.status !== 404) throw new Error('Could not check blog storage');
+  if (!await storageNotFound(info, 'NoSuchBucket')) throw new Error(`Could not check blog storage (HTTP ${info.status})`);
   const created = await storage('bucket', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -72,11 +80,14 @@ export default async function handler(req, res) {
       if (!posts.some(post => isPublished(post) && post.featuredImage === url)) return res.status(404).end();
     }
     const image = await storage(`object/authenticated/${bucket}/${file}`);
-    if (image.status === 404) return res.status(404).end();
-    if (!image.ok) throw new Error('Could not load image');
+    if (!image.ok) {
+      if (await storageNotFound(image, 'NoSuchKey')) return res.status(404).end();
+      throw new Error(`Could not load image (HTTP ${image.status})`);
+    }
     res.setHeader('Content-Type', imageTypes[file.split('.').at(-1)]);
     return res.status(200).send(Buffer.from(await image.arrayBuffer()));
-  } catch {
+  } catch (error) {
+    console.error('Team Blog image request failed:', error.message);
     return res.status(503).json({ error: 'Image storage is temporarily unavailable.' });
   }
 }

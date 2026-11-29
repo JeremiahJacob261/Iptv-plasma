@@ -33,7 +33,7 @@ test('authorized admin can draft, preview data, publish and unpublish while publ
         bucketCreated = true;
         return Response.json({});
       }
-      if (url.pathname.startsWith('/storage/v1/bucket/')) return bucketCreated ? Response.json({ public: false }) : new Response(null, { status: 404 });
+      if (url.pathname.startsWith('/storage/v1/bucket/')) return bucketCreated ? Response.json({ public: false }) : Response.json({ statusCode: "404", code: "NoSuchBucket", message: "Bucket not found" }, { status: 400 });
       if (init.method === 'POST') { assert.deepEqual(init.body, image); return Response.json({}); }
       return new Response(image);
     }
