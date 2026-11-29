@@ -2,11 +2,10 @@ import { sameOrigin } from '../lib/plasmax-admin.mjs';
 import { countPostEvent, getPosts, isPublished } from '../lib/precious-blog.mjs';
 
 export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+  res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (!['GET', 'POST'].includes(req.method)) return res.status(405).end();
   if (req.method === 'POST') {
-    res.setHeader('Cache-Control', 'no-store');
     if (!sameOrigin(req)) return res.status(403).end();
   }
   try {

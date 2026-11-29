@@ -21,7 +21,7 @@ test('public insights render article text safely and link to a dedicated article
 });
 
 
-test('shared navigation links to Market and Team Blog alongside Exchange', () => {
+test('shared navigation links to Markets and Team Blog alongside Exchange', () => {
   const html = '<!doctype html><html><head></head><body class="pm-page"><header class="pm-header"></header><main></main></body></html>';
   const dom = new JSDOM(html, { url: 'https://plasmax.test/market-blog/', runScripts: 'outside-only' });
   try {
@@ -29,7 +29,7 @@ test('shared navigation links to Market and Team Blog alongside Exchange', () =>
     const nav = dom.window.document.querySelector('#plasma-public-header nav[aria-label="Main navigation"]');
     const links = [...nav.querySelectorAll('a')].map(link => link.textContent.trim()).filter(Boolean);
     assert.ok(links.includes('Exchange'));
-    assert.deepEqual(links.slice(0, 3), ['Exchange', 'Market', 'Team Blog']);
+    assert.deepEqual(links.slice(0, 3), ['Exchange', 'Markets', 'Team Blog']);
     assert.equal(nav.querySelector('a[href="/market-blog/"]')?.getAttribute('aria-current'), 'page');
     assert.equal(dom.window.document.querySelectorAll('.pm-header').length, 0);
   } finally { dom.window.close(); }
