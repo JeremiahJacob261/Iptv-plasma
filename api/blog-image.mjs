@@ -6,12 +6,9 @@ const bucket = 'plasmax-market-blog';
 const maxBytes = 3 * 1024 * 1024;
 const imageTypes = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
-function imageExtension(bytes) {
-  if (bytes.length < 12) return '';
-  if (bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255]))) return 'jpg';
-  if (bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return 'png';
-  if (bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP') return 'webp';
-  return '';
+function isWebP(bytes) {
+  return bytes.length >= 20 && bytes.toString('ascii', 0, 4) === 'RIFF' &&
+    bytes.toString('ascii', 8, 12) === 'WEBP' && /^VP8[ LX]$/.test(bytes.toString('ascii', 12, 16));
 }
 
 function storage(path, options = {}) {
@@ -58,15 +55,14 @@ export default async function handler(req, res) {
       if (!sameOrigin(req)) return res.status(403).end();
       const encoded = req.body?.image;
       if (typeof encoded !== 'string' || encoded.length > Math.ceil(maxBytes / 3) * 4) {
-        return res.status(400).json({ error: 'Choose an image up to 3 MB.' });
+        return res.status(400).json({ error: 'The optimized image must be 3 MB or smaller.' });
       }
       const bytes = Buffer.from(encoded, 'base64');
-      const extension = imageExtension(bytes);
-      if (!extension) return res.status(400).json({ error: 'Choose a JPEG, PNG or WebP image.' });
+      if (!isWebP(bytes)) return res.status(400).json({ error: 'Upload an image from the current admin page so it can be converted to WebP.' });
       await ensureBucket();
-      const file = `${randomUUID()}.${extension}`;
+      const file = `${randomUUID()}.webp`;
       const uploaded = await storage(`object/${bucket}/${file}`, {
-        method: 'POST', headers: { 'Content-Type': imageTypes[extension] }, body: bytes
+        method: 'POST', headers: { 'Content-Type': imageTypes.webp }, body: bytes
       });
       if (!uploaded.ok) throw new Error('Could not upload image');
       return res.status(201).json({ url: `/api/blog-image?file=${file}` });

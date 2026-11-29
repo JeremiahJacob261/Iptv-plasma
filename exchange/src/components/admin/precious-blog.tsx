@@ -11,12 +11,45 @@ function toDateInput(value: string) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 const formatDate = (value?: string) => value ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "";
-const readImagePreview = (file: File) => new Promise<string>((resolve, reject) => {
+const readImagePreview = (file: Blob) => new Promise<string>((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(String(reader.result));
   reader.onerror = () => reject(new Error("The image could not be opened."));
   reader.readAsDataURL(file);
 });
+
+const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
+const MAX_IMAGE_EDGE = 1920;
+const WEBP_QUALITY = 0.75;
+
+async function compressCover(file: File) {
+  const source = URL.createObjectURL(file);
+  const image = new Image();
+  const canvas = document.createElement("canvas");
+  try {
+    image.src = source;
+    await image.decode();
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Image processing is unavailable in this browser.");
+
+    const longestEdge = Math.max(image.naturalWidth, image.naturalHeight);
+    let scale = Math.min(1, MAX_IMAGE_EDGE / longestEdge);
+    for (let attempt = 0; attempt < 4; attempt++) {
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const webp = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/webp", WEBP_QUALITY));
+      if (webp?.type !== "image/webp") throw new Error("This browser couldn’t export WebP. Try uploading in a current browser.");
+      if (webp.size <= MAX_UPLOAD_BYTES) return webp;
+
+      scale *= Math.min(0.85, Math.sqrt(MAX_UPLOAD_BYTES / webp.size) * 0.95);
+    }
+    throw new Error("The image is still too large after compression. Try a smaller version.");
+  } finally {
+    URL.revokeObjectURL(source);
+    canvas.width = canvas.height = 0;
+  }
+}
 
 export default function PreciousBlog() {
   const [posts, setPosts] = useState<Post[]>([]);
@@ -50,14 +83,14 @@ export default function PreciousBlog() {
   const update = (field: keyof Post, value: string) => setForm(current => ({ ...current, [field]: value }));
 
   async function upload(file: File) {
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 3 * 1024 * 1024) {
-      setNotice("Choose a JPEG, PNG or WebP image up to 3 MB.");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setNotice("Choose a JPEG, PNG or WebP image.");
       return;
     }
     setIsUploading(true);
     setNotice("");
     try {
-      const preview = await readImagePreview(file);
+      const preview = await readImagePreview(await compressCover(file));
       setUploadPreview(preview);
       const response = await fetch("/api/admin/blog-image", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -119,7 +152,7 @@ export default function PreciousBlog() {
               event.currentTarget.value = "";
               if (file) void upload(file);
             }} /></label>
-            <small>{isUploading ? "Uploading image…" : "JPEG, PNG or WebP · Up to 3 MB"}</small>
+            <small>{isUploading ? "Optimizing and uploading…" : "JPEG, PNG or WebP · Saved as WebP"}</small>
             {previewImage && <div><img src={previewImage} alt="Current featured image" /><button type="button" className="pm-admin-secondary" disabled={isBusy} onClick={() => update("featuredImage", "")}>Remove image</button></div>}
           </div>
           <label>Publication date<input type="datetime-local" value={form.publishedAt} onChange={event => update("publishedAt", event.target.value)} /></label>

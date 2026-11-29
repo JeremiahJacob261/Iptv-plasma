@@ -23,7 +23,7 @@ test('authorized admin can draft, preview data, publish and unpublish while publ
   process.env.PLASMAX_SUPABASE_SERVICE_KEY = 'test-service-key';
   storedPosts = [];
   const counters = new Map();
-  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+YkioAAAAASUVORK5CYII=', 'base64');
+  const image = Buffer.from('UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAgA0JaQAA3AA/vuUAAA=', 'base64');
   let bucketCreated = false;
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(input);
@@ -63,6 +63,7 @@ test('authorized admin can draft, preview data, publish and unpublish while publ
   const upload = response();
   await imageHandler(request({ method: 'POST', body: { image: image.toString('base64') } }), upload);
   assert.equal(upload.statusCode, 201);
+  assert.match(upload.payload.url, /\.webp$/);
   const file = new URL(upload.payload.url, 'https://plasmax.test').searchParams.get('file');
   const imageRequest = { ...request({ authenticated: false }), query: { file } };
 
@@ -94,7 +95,7 @@ test('authorized admin can draft, preview data, publish and unpublish while publ
 
   const publishedImage = response();
   await imageHandler(imageRequest, publishedImage);
-  assert.equal(publishedImage.headers['Content-Type'], 'image/png');
+  assert.equal(publishedImage.headers['Content-Type'], 'image/webp');
   assert.deepEqual(publishedImage.payload, image);
 
   for (const event of ['reads', 'reads', 'likes']) {
