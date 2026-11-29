@@ -3,3 +3,15 @@
 .plasma-page-ad iframe { display: block; width: 100%; max-width: 1200px; height: 125px; border: 0; margin: auto; }
 .plasma-aads iframe { width: 100% !important; max-width: 1200px; }
 @media (max-width: 700px) { .plasma-page-ad { padding: 12px 12px 18px; } .plasma-page-ad iframe { height: 75px; } }
+
+.plasma-blog-ad {
+  width: min(100% - 32px, 880px);
+  margin: 0 auto;
+}
+main > .plasma-blog-ad--top {
+  width: min(100%, 880px);
+  margin-bottom: clamp(32px, 6vw, 72px);
+}
+.plasma-blog-ad--bottom {
+  margin: clamp(24px, 5vw, 56px) auto clamp(28px, 5vw, 64px);
+}

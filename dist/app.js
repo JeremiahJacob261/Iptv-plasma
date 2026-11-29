@@ -40,6 +40,7 @@ function parsePlaylist(text, base = location.href) {
 }
 const form = document.querySelector('#m3u-form');
 const DEFAULT_PLAYLIST = 'https://iptv-org.github.io/iptv/index.category.m3u';
+const KIDS_PLAYLIST = 'https://iptv-org.github.io/iptv/categories/kids.m3u';
 let catalogPromise;
 const savedFavorites = store.get('iptv-favorites', []);
 let channels = [], hls, active, pageSize = 10, playAttempt = 0, loadAttempt = 0, playlistRequest, playTimeout;
@@ -105,14 +106,26 @@ async function loadPlaylist(url, file, scroll = true, autoplay = false) {
  try {
   renderPlayer(scroll); store.set('iptv-playlist', channels);
   if (startAutomatically) {
-   playChannel(channels[0]);
+   void playChannel(channels[0], 0, true);
   } else message(channels.length+' channels loaded. Select a channel to watch.');
  } catch (error) { console.error('player_render_failed', error); message('The playlist loaded, but the player could not open. Refresh the page and try again.', true); }
 }
 function stopPlayback(showMessage = true) {
  ++playAttempt; clearTimeout(playTimeout); playTimeout = null; hls?.destroy(); hls = null;
  const video = document.querySelector('#iptv-video');
- if (video) { video.dataset.loading='false'; video.dataset.blocked='false'; video.onplaying = null; video.onerror = null; video.pause(); video.removeAttribute('src'); video.load(); }
+ if (video) {
+  video.dataset.loading = 'false';
+  video.dataset.blocked = 'false';
+  video.onplaying = null;
+  video.onerror = null;
+  video.pause();
+  if (video.dataset.autoplayMuted === 'true') {
+   delete video.dataset.autoplayMuted;
+   video.muted = false;
+  }
+  video.removeAttribute('src');
+  video.load();
+ }
  if (showMessage && document.querySelector('#stream-status')) { document.querySelector('#stream-status').textContent = 'Playback stopped.'; message(channels.length+' channels loaded. Playback stopped.'); }
 }
 function renderPlayer(scroll = true) {
@@ -126,6 +139,11 @@ function renderPlayer(scroll = true) {
   decorateSearch(panel.querySelector('#channel-search'));
   setControlLabel(panel.querySelector('#load-more-channels'),'Load more channels','chevron-down');
   ['#channel-search','#favorites-only','#channel-group'].forEach(selector=>panel.querySelector(selector).addEventListener(selector==='#channel-search'?'input':'change',()=>{pageSize=10;renderChannels();}));
+  panel.querySelector('#channel-group').addEventListener('change', event => {
+   if (event.target.value.toLowerCase() !== 'kids') return;
+   const first = visibleChannels()[0];
+   if (first && first.url !== active) void playChannel(first, 0, true);
+  });
   panel.querySelector('#load-more-channels').addEventListener('click',()=>{pageSize+=10;renderChannels();});
 
  }
@@ -135,10 +153,13 @@ function renderPlayer(scroll = true) {
  panel.querySelector('#current-channel').textContent='Select a channel to watch'; panel.querySelector('#stream-status').textContent='';
  renderChannels(); if (scroll) safeScroll(panel);
 }
-function renderChannels() {
+function visibleChannels() {
  const query = document.querySelector('#channel-search').value.toLowerCase(), group = document.querySelector('#channel-group').value, only = document.querySelector('#favorites-only').checked;
+ return channels.filter(x => x.name.toLowerCase().includes(query) && (!group || x.group.split(';').includes(group)) && (!only || favorites.has(x.url)));
+}
+function renderChannels() {
  const list = document.querySelector('#channel-list'); list.replaceChildren();
- const filtered = channels.filter(x => x.name.toLowerCase().includes(query) && (!group || x.group.split(';').includes(group)) && (!only || favorites.has(x.url)));
+ const filtered = visibleChannels();
  document.querySelector('#channel-count').textContent = filtered.length+' channels';
  document.querySelector('#load-more-channels').hidden = filtered.length <= pageSize;
  if (!filtered.length) { const p = document.createElement('p'); p.textContent = channels.length ? 'No channels match your filters.' : 'Channels will appear here when the playlist loads.'; list.append(p); }
@@ -178,7 +199,7 @@ function playbackFailure(data) {
 function channelRelayURL(channel) {
  return '/api/stream?url='+encodeURIComponent(channel.url)+(channel.userAgent?'&ua='+encodeURIComponent(channel.userAgent):'')+(channel.referer?'&referrer='+encodeURIComponent(channel.referer):'');
 }
-async function playChannel(channel, skipped = 0) {
+async function playChannel(channel, skipped = 0, autoplay = false) {
  stopPlayback(false);const attempt=playAttempt;
  active=channel.url;renderChannels();
  message(channels.length+' channels loaded. Connecting to '+channel.name+'.');
@@ -195,7 +216,25 @@ async function playChannel(channel, skipped = 0) {
   const epoch=++connection;fallbackBusy=false;recoveredMedia=false;
   video.onerror=null;video.onplaying=null;hls?.destroy();hls=null;video.pause();video.removeAttribute('src');video.load();
   const isHls=feed.type==='hls'||!/\.(?:mp4|mp3|aac|webm|ogg|mov|ts)(?:[?#]|$)/i.test(feed.url);
-  const start=()=>{if(!current(epoch))return;Promise.resolve(video.play()).catch(error=>{if(!current(epoch)||error.name==='AbortError')return;if(error.name==='NotAllowedError'){clearTimeout(playTimeout);playTimeout=null;status.textContent='';video.dataset.loading='false';video.dataset.blocked='true';}else fallback({type:'mediaError'},epoch);});};
+  async function start() {
+   if (!current(epoch)) return;
+   try {
+    await video.play();
+   } catch (error) {
+    if (!current(epoch) || error.name === 'AbortError') return;
+    if (error.name !== 'NotAllowedError') return fallback({ type: 'mediaError' }, epoch);
+    if (autoplay && !video.muted) {
+     video.muted = true;
+     video.dataset.autoplayMuted = 'true';
+     return start();
+    }
+    clearTimeout(playTimeout);
+    playTimeout = null;
+    status.textContent = '';
+    video.dataset.loading = 'false';
+    video.dataset.blocked = 'true';
+   }
+  }
   video.onplaying = () => {
    if (!current(epoch)) return;
    clearTimeout(playTimeout);
@@ -239,7 +278,7 @@ async function playChannel(channel, skipped = 0) {
   const query=document.querySelector('#channel-search').value.toLowerCase(),group=document.querySelector('#channel-group').value,only=document.querySelector('#favorites-only').checked;
   const index=channels.findIndex(item=>item.url===channel.url);
   const next=skipped<4?channels.slice(index+1).find(item=>stationKey(item)!==stationKey(channel)&&item.name.toLowerCase().includes(query)&&(!group||item.group.split(';').includes(group))&&(!only||favorites.has(item.url))):null;
-  if(next){status.textContent=channel.name+' could not be played. Trying '+next.name+'…';playChannel(next,skipped+1);}
+  if(next){status.textContent=channel.name+' could not be played. Trying '+next.name+'…';playChannel(next,skipped+1,autoplay);}
   else {stopPlayback(false);status.textContent=lastFailure+' No further channels could be played. Select another channel to try.';message(channels.length+' channels loaded. Playback could not start.',true);}
  }
  playTimeout=setTimeout(()=>{lastFailure='The channel took too long to start.';advance();},20000);
@@ -267,7 +306,7 @@ function setupSourcePicker() {
  const select=tools.querySelector('select'),search=tools.querySelector('input'),status=tools.querySelector('[role=status]');
  const useSelection=()=>{if(select.value){document.querySelector('#playlist-url').value=select.value;document.querySelector('#playlist-file').value='';}};
  select.addEventListener('change',useSelection);
- tools.querySelector('button').addEventListener('click',()=>{useSelection();if(select.value)loadPlaylist(select.value);else message('Choose an IPTV-org playlist or paste your own URL below.',true);});
+ tools.querySelector('button').addEventListener('click',()=>{useSelection();if(select.value)loadPlaylist(select.value, undefined, true, select.value === KIDS_PLAYLIST);else message('Choose an IPTV-org playlist or paste your own URL below.',true);});
  const labels={all:'All channels',country:'Countries',category:'Categories',language:'Languages',region:'Regions',subdivision:'States and provinces',city:'Cities'};
  playlistCatalog().then(catalog=>{
   const fill=()=>{
@@ -297,13 +336,13 @@ if (form) {
   event.preventDefault();const url=document.querySelector('#playlist-url').value.trim(),file=document.querySelector('#playlist-file').files[0];
   if(!url&&!file){message('Please provide either a M3U Playlist URL or File.',true);return;}
   if(file&&!/\.m3u8?$/i.test(file.name)){message('Only M3U and M3U8 files are allowed.',true);return;}
-  loadPlaylist(url,file);
+  loadPlaylist(url,file,true,!file && url === KIDS_PLAYLIST);
  });
  const url=new URLSearchParams(location.search).get('playlist') || DEFAULT_PLAYLIST;
  document.querySelector('#playlist-url').value=url;
  // Download the HLS player while the playlist request is in flight.
  ensureHls().catch(()=>{});
- loadPlaylist(url, undefined, false);
+ loadPlaylist(url, undefined, false, url === DEFAULT_PLAYLIST || url === KIDS_PLAYLIST);
 }
 function directoryStatus(item, text) {let status=document.querySelector('#directory-status');if(!status){status=document.createElement('p');status.id='directory-status';status.setAttribute('role','status');item.parentElement.before(status);}status.textContent=text;safeScroll(status);}
 async function openDirectory(item) {

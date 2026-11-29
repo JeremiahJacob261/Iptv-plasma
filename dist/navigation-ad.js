@@ -9,9 +9,21 @@
   style.href = '/navigation-ad.css';
   document.head.append(style);
 
-  const adCount = document.querySelectorAll('.plasma-aads, .plasma-page-ad').length;
-  const adsNeeded = Math.max(0, 2 - adCount);
-  if (!adsNeeded) return;
+  const maxAds = 2;
+  const adSelector = '.plasma-aads, .plasma-page-ad, .exchange-ad';
+
+  function availableSlots(root) {
+    const existing = [
+      ...document.querySelectorAll(adSelector),
+      ...(root ? root.querySelectorAll(adSelector) : [])
+    ];
+    existing.slice(maxAds).forEach(ad => ad.remove());
+    return Math.max(0, maxAds - existing.length);
+  }
+
+  function makeAds(root) {
+    return Array.from({ length: availableSlots(root) }, (_, index) => createAd(index + 1));
+  }
 
   const mobile = matchMedia('(max-width: 700px)');
   function createAd(index) {
@@ -22,7 +34,7 @@
     label.textContent = 'Advertisement';
     const frame = document.createElement('iframe');
     frame.title = 'Advertisement';
-    frame.loading = 'eager';
+    frame.loading = 'lazy';
     frame.style.border = '0';
     const loadUnit = () => {
       const id = mobile.matches ? '2463138' : '2463134';
@@ -63,6 +75,20 @@
   }
 
   function placeOnDocument(ads) {
+    if (!ads.length) return;
+    if (/^\/market-blog(?:\/|$)/.test(location.pathname)) {
+      const main = document.querySelector('main');
+      const footer = document.querySelector('footer');
+      if (main && footer) {
+        ads[0].classList.add('plasma-blog-ad', 'plasma-blog-ad--top');
+        main.prepend(ads[0]);
+        if (ads[1]) {
+          ads[1].classList.add('plasma-blog-ad', 'plasma-blog-ad--bottom');
+          footer.before(ads[1]);
+        }
+        return;
+      }
+    }
     const existingPlayerAd = document.querySelector('.plasma-aads');
     const player = document.querySelector('#watch-player');
     const sources = document.querySelector('.playlist-setup');
@@ -88,12 +114,13 @@
     }
   }
 
-  function placeInShadowRoot(host, ads) {
+  function placeInShadowRoot(host) {
     const root = host.shadowRoot;
     if (!root) return false;
-    if (root.querySelector('.plasma-page-ad')) return true;
     const main = root.querySelector('main') || root.querySelector('[role="main"]');
     if (!main || !main.children.length) return false;
+    const ads = makeAds(root);
+    if (!ads.length) return true;
 
     const shadowStyle = document.createElement('style');
     shadowStyle.textContent = '.plasma-page-ad{box-sizing:border-box;width:100%;max-width:1200px;margin:24px auto;padding:14px 16px 20px;background:#15111b;color:#d0c4d8;text-align:center;font:12px/1.4 Arial,sans-serif}.plasma-page-ad span{display:block;margin-bottom:8px}.plasma-page-ad iframe{display:block;width:100%;height:125px;border:0;margin:auto}@media(max-width:700px){.plasma-page-ad{padding:12px 12px 18px}.plasma-page-ad iframe{height:75px}}';
@@ -103,6 +130,7 @@
     const anchors = getAnchors(main, article);
     const first = anchors[0];
     insertAfter(first, ads[0]);
+    if (!ads[1]) return true;
     if (anchors[1] && anchors[1] !== first) insertAfter(anchors[1], ads[1]);
     else {
       const pageFooter = root.querySelector('footer');
@@ -114,15 +142,13 @@
 
   const customHost = document.querySelector('#plasmax-exchange-page, #plasmax-exchange-status, #plasmax-exchange-legal');
   if (customHost) {
-    const ads = Array.from({ length: adsNeeded }, (_, index) => createAd(index + 1));
     let attempts = 0;
     const mount = () => {
-      if (placeInShadowRoot(customHost, ads)) return;
+      if (placeInShadowRoot(customHost)) return;
       if (++attempts < 60) setTimeout(mount, 100);
-      else placeOnDocument(ads);
     };
     mount();
   } else {
-    placeOnDocument(Array.from({ length: adsNeeded }, (_, index) => createAd(index + 1)));
+    placeOnDocument(makeAds());
   }
 })();

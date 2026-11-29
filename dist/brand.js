@@ -16,7 +16,16 @@
    blockedPlay.type='button';blockedPlay.className='plasma-blocked-play';blockedPlay.setAttribute('aria-label','Play channel');
    blockedPlay.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
    blockedPlay.onclick=()=>{video.dataset.blocked='false';video.dataset.loading='true';video.play().catch(()=>{video.dataset.loading='false';video.dataset.blocked='true';});};
-   frame.append(blockedPlay);
+   const enableSound = document.createElement('button');
+   enableSound.type = 'button';
+   enableSound.className = 'plasma-enable-sound';
+   enableSound.textContent = 'Turn on sound';
+   enableSound.onclick = () => {
+    delete video.dataset.autoplayMuted;
+    video.muted = false;
+    if (video.paused) video.play().catch(() => {});
+   };
+   frame.append(blockedPlay, enableSound);
    video.addEventListener('waiting',()=>{if(!video.paused)video.dataset.loading='true';});
    video.addEventListener('playing',()=>{video.dataset.loading='false';video.dataset.blocked='false';});
    video.addEventListener('pause',()=>{if(video.readyState >= 2)video.dataset.loading='false';});
@@ -39,7 +48,7 @@
    video.addEventListener('play',()=>{play.setAttribute('aria-label','Pause');play.title='Pause';play.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z" fill="currentColor"/></svg>';});
    video.addEventListener('pause',()=>{play.setAttribute('aria-label','Play');play.title='Play';play.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';});
    mute.onclick=()=>{video.muted=!video.muted;};volume.oninput=()=>{video.volume=Number(volume.value);video.muted=video.volume===0;};
-   video.addEventListener('volumechange',()=>{mute.setAttribute('aria-label',video.muted?'Unmute':'Mute');mute.title=video.muted?'Unmute':'Mute';volume.value=String(video.muted?0:video.volume);});
+   video.addEventListener('volumechange',()=>{if(!video.muted)delete video.dataset.autoplayMuted;mute.setAttribute('aria-label',video.muted?'Unmute':'Mute');mute.title=video.muted?'Unmute':'Mute';volume.value=String(video.muted?0:video.volume);});
    full.onclick=async()=>{
     try{
      if(document.fullscreenElement){await document.exitFullscreen();return;}
