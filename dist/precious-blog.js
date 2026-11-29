@@ -70,7 +70,7 @@
     container.append(actions);
   }
 
-  function card(post) {
+  function card(post, headingTag) {
     const link = document.createElement('a');
     link.className = 'pm-post-card';
     link.href = postHref(post.slug);
@@ -79,7 +79,7 @@
     }
     const body = document.createElement('div'); body.className = 'pm-post-content';
     const date = document.createElement('span'); date.className = 'pm-post-date'; date.textContent = dateText(post.publishedAt);
-    const title = document.createElement('h3'); title.textContent = escapeText(post.title);
+    const title = document.createElement(headingTag); title.textContent = escapeText(post.title);
     const summary = document.createElement('p'); summary.textContent = excerpt(post.content);
     body.append(date, title, summary); link.append(body); return link;
   }
@@ -92,7 +92,9 @@
       if (!response.ok) throw new Error(data.error || 'Articles could not be loaded.');
       container.replaceChildren();
       if (!data.posts?.length) { const empty = document.createElement('p'); empty.className = 'pm-post-empty'; empty.textContent = 'No articles have been published yet.'; container.append(empty); return; }
-      (container.classList.contains('pm-post-grid-wide') ? data.posts : data.posts.slice(0, 3)).forEach(post => container.append(card(post)));
+      const fullList = container.classList.contains('pm-post-grid-wide');
+      const posts = fullList ? data.posts : data.posts.slice(0, 3);
+      posts.forEach(post => container.append(card(post, fullList ? 'h2' : 'h3')));
     } catch {
       container.replaceChildren(); const error = document.createElement('p'); error.className = 'pm-post-empty'; error.textContent = 'Articles are temporarily unavailable. Please check back soon.'; container.append(error);
     }

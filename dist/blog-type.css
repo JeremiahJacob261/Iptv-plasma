@@ -1,0 +1,32 @@
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/assets/bricolage-grotesque-latin-700.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+.pm-blog-main h1,
+.pm-article h1,
+.pm-post-grid-wide h2 {
+  font-family: "Bricolage Grotesque", Inter, system-ui, sans-serif;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* The original blog stylesheet applies the site font with !important. */
+body.blog h1,
+body.blog .oxy-post-title {
+  font-family: "Bricolage Grotesque", Inter, system-ui, sans-serif !important;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+body.blog .oxy-post-title:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+body.blog .oxy-post-text {
+  line-height: 1.55;
+}

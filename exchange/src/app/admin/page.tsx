@@ -40,11 +40,11 @@ export default function AdminLogin() {
     };
 
     return (
-        <div className="min-h-screen bg-background flex items-center justify-center p-4 text-white">
-            <div className="w-full max-w-md bg-card border border-border rounded-xl p-8 shadow-2xl">
-                <div className="text-center mb-8">
-                    <div className="w-12 h-12 bg-primary/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <Lock className="w-6 h-6 text-primary" />
+        <div className="admin-login">
+            <div className="admin-login-panel">
+                <div className="admin-login-heading">
+                    <div className="admin-login-mark">
+                        <Lock size={22} aria-hidden="true" />
                     </div>
                     <h1 className="text-2xl font-bold">Admin Access</h1>
                     <p className="text-muted-foreground mt-2">Enter credentials to view dashboard</p>
@@ -52,8 +52,10 @@ export default function AdminLogin() {
 
                 <form onSubmit={handleLogin} className="space-y-4">
                     <div className="space-y-2">
-                        <label className="text-sm font-medium">Username</label>
+                        <label htmlFor="admin-username" className="text-sm font-medium">Username</label>
                         <Input
+                            id="admin-username"
+                            autoComplete="username"
                             value={username}
                             onChange={(e) => setUsername(e.target.value)}
                             placeholder="admin"
@@ -61,8 +63,10 @@ export default function AdminLogin() {
                         />
                     </div>
                     <div className="space-y-2">
-                        <label className="text-sm font-medium">Password</label>
+                        <label htmlFor="admin-password" className="text-sm font-medium">Password</label>
                         <Input
+                            id="admin-password"
+                            autoComplete="current-password"
                             type="password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
@@ -72,13 +76,13 @@ export default function AdminLogin() {
                     </div>
 
                     {error && (
-                        <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-sm text-red-500 text-center">
+                        <div role="alert" className="admin-login-error">
                             {error}
                         </div>
                     )}
 
                     <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
-                        {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Login Dashboard"}
+                        {isLoading ? <><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Signing in…</> : "Sign in"}
                     </Button>
                 </form>
             </div>

@@ -97,15 +97,28 @@ body.pm-page {
 .pm-footer nav { display: flex; flex-wrap: wrap; gap: 18px; }
 .pm-footer nav a { color: var(--pm-muted); text-decoration: none; }
 .pm-footer nav a:hover { color: #fff; }
-.pm-blog-main { padding-top: 48px; padding-bottom: 80px; }
-.pm-blog-main .pm-section-head { align-items: flex-end; }
-.pm-post-grid-wide { margin-top: 24px; }
-.pm-article-main { max-width: 760px; padding-top: 32px; padding-bottom: 88px; }
-.pm-article { margin-top: 20px; }
-.pm-article h1 { margin: 8px 0 12px; }
+.pm-blog-main { padding-block: clamp(34px, 6vw, 72px) 80px; }
+.pm-blog-main .pm-section-head { align-items: flex-start; }
+.pm-blog-main .pm-section-head p { line-height: 1.55; }
+.pm-blog-main .pm-text-link, .pm-article-main > .pm-text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.pm-post-grid-wide { margin-top: 22px; }
+.pm-post-grid-wide .pm-post-card { padding-block: clamp(16px, 3vw, 26px); }
+.pm-post-grid-wide .pm-post-card:hover :is(h2, h3) { color: var(--pm-accent); }
+.pm-post-grid-wide .pm-post-content h2 {
+  margin: 5px 0;
+  font-size: 19px;
+  line-height: 1.35;
+}
+.pm-article-main { max-width: 760px; padding-block: 26px 88px; }
+.pm-article { margin-top: clamp(20px, 4vw, 40px); }
+.pm-article h1 { margin: 8px 0 24px; }
 .pm-article-meta { margin: 0; color: var(--pm-muted); font-size: 13px; }
-.pm-article-image { display: block; width: 100%; max-height: 440px; margin: 22px 0; border-radius: 10px; object-fit: cover; }
-.pm-article-content { color: #e0d8e8; font-size: 16px; line-height: 1.75; }
+.pm-article-image { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 440px; margin: 0 0 28px; border-radius: 12px; object-fit: cover; }
+.pm-article-content { max-width: 69ch; color: #e0d8e8; font-size: 16px; line-height: 1.75; overflow-wrap: anywhere; }
 .pm-article-content p { margin: 0 0 1.15em; }
 .pm-article-error { padding: 14px 0; border-top: 1px solid rgba(255, 125, 125, .35); color: #ffc2c2; }
 @media (max-width: 760px) {
@@ -130,10 +143,9 @@ body.pm-page {
   .pm-chart { height: 200px; }
   .pm-insights { padding: 46px 0 54px; }
   .pm-section-head { align-items: flex-start; flex-direction: column; gap: 10px; }
-  .pm-blog-main { padding-top: 34px; }
   .pm-post-card { grid-template-columns: 104px minmax(0, 1fr); gap: 13px; padding: 13px 0; }
-  .pm-post-image { width: 104px; min-height: 82px; height: 100%; }
-  .pm-post-content h3 { font-size: 16px; }
+  .pm-post-image { width: 104px; min-height: 82px; }
+  .pm-post-content h3, .pm-post-grid-wide .pm-post-content h2 { font-size: 16px; }
   .pm-post-content p { font-size: 13px; }
   .pm-footer { align-items: flex-start; flex-direction: column; padding: 18px 16px; }
   .pm-footer nav { gap: 16px; }
