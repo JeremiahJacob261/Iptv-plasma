@@ -162,8 +162,11 @@ body.pm-page {
 }
 
 .pm-like-button {
-  min-height: 44px;
-  padding: 0 16px;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 1px solid var(--pm-line);
   border-radius: 8px;
   background: var(--pm-surface);
@@ -175,6 +178,7 @@ body.pm-page {
 
 .pm-like-button:hover,
 .pm-like-button[aria-disabled="true"] { background: var(--pm-surface-raised); }
+.pm-like-button[aria-pressed="true"] svg { fill: currentColor; }
 .pm-like-button:focus-visible { outline: 2px solid var(--pm-accent); outline-offset: 3px; }
 .pm-like-button[aria-disabled="true"],
 .pm-like-button:disabled { cursor: default; }
