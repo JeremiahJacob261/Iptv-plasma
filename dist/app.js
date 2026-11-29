@@ -43,6 +43,9 @@ const DEFAULT_PLAYLIST = 'https://iptv-org.github.io/iptv/index.category.m3u';
 const KIDS_PLAYLIST = 'https://iptv-org.github.io/iptv/categories/kids.m3u';
 // Start the featured feeds while the complete IPTV-org playlist downloads.
 const FEATURED_NEWS = [
+ { id: 'CNNInternational.us@Europe', name: 'CNN International (1080p)', group: 'News',
+   logo: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/CNN-International-Logo.svg/960px-CNN-International-Logo.svg.png',
+   url: 'https://d3bp6dwmpbdajl.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-ury0meh5m4nzm/index.m3u8', analyticsPublic: true },
  { id: 'CNN.us@SD', name: 'CNN (720p)', group: 'News', logo: 'https://jiotvimages.cdn.jio.com/dare_images/images/CNN.png',
    url: 'https://tvsen6.aynaott.com/cnn/index.m3u8', analyticsPublic: true },
  { id: 'CNNInternational.us@NorthAmerica', name: 'CNN International North America (1080p)', group: 'News',
@@ -222,6 +225,8 @@ function ensureHls() {
  return hlsLibrary;
 }
 function stationKey(channel) {
+ // Keep CNN International editions separate so a fallback uses the actual feed label.
+ if (/^CNNInternational\.us@/i.test(channel.id || '')) return channel.id.toLowerCase();
  return channel.id ? channel.id.split('@')[0].toLowerCase() : 'name:'+channel.name.replace(/\[[^\]]*\]/g,'').replace(/\((?:\d+p|\d+x\d+|hd|sd|uhd|4k)\)/gi,'').replace(/\s+/g,' ').trim().toLowerCase();
 }
 function playbackFailure(data) {
