@@ -166,21 +166,3 @@ body:has(#watch-player) .video-pane > .plasma-aads iframe { width: 100% !importa
  body:has(#watch-player) .video-pane > .plasma-aads { margin-top: 4px; padding-top: 4px; }
  body:has(#watch-player) .video-pane > .plasma-aads iframe { height: 75px !important; }
 }
-
-.plasma-enable-sound {
-  display: none;
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  z-index: 5;
-  min-height: 44px;
-  border: 1px solid #ffffff82;
-  border-radius: 8px;
-  padding: 0 12px;
-  background: #191120;
-  color: #fff;
-  font: inherit;
-  cursor: pointer;
-}
-.plasma-video-frame:has(#iptv-video[data-autoplay-muted="true"][data-loading="false"][data-blocked="false"]) .plasma-enable-sound { display: block; }
-.plasma-enable-sound:focus-visible { outline: 2px solid #cfb0ed; outline-offset: 3px; }

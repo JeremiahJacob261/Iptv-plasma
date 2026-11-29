@@ -6,6 +6,13 @@
   navigationAd.defer = true;
   document.head.append(navigationAd);
  }
+ function resumeAutoplaySound(video) {
+  if (video?.dataset.autoplayMuted !== 'true') return false;
+  delete video.dataset.autoplayMuted;
+  video.muted = false;
+  if (video.paused) video.play().catch(() => {});
+  return true;
+ }
  function brandPlayer(video){
   if(video.closest('[data-plasma-player]'))return;
   let frame=video.parentElement;
@@ -16,16 +23,12 @@
    blockedPlay.type='button';blockedPlay.className='plasma-blocked-play';blockedPlay.setAttribute('aria-label','Play channel');
    blockedPlay.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
    blockedPlay.onclick=()=>{video.dataset.blocked='false';video.dataset.loading='true';video.play().catch(()=>{video.dataset.loading='false';video.dataset.blocked='true';});};
-   const enableSound = document.createElement('button');
-   enableSound.type = 'button';
-   enableSound.className = 'plasma-enable-sound';
-   enableSound.textContent = 'Turn on sound';
-   enableSound.onclick = () => {
-    delete video.dataset.autoplayMuted;
-    video.muted = false;
-    if (video.paused) video.play().catch(() => {});
-   };
-   frame.append(blockedPlay, enableSound);
+   frame.append(blockedPlay);
+   video.closest('#watch-player')?.addEventListener('click', event => {
+    if (event.target.closest('.channel-row.active .channel-play') && resumeAutoplaySound(video)) {
+     event.stopPropagation();
+    }
+   }, true);
    video.addEventListener('waiting',()=>{if(!video.paused)video.dataset.loading='true';});
    video.addEventListener('playing',()=>{video.dataset.loading='false';video.dataset.blocked='false';});
    video.addEventListener('pause',()=>{if(video.readyState >= 2)video.dataset.loading='false';});
@@ -40,11 +43,15 @@
    const syncTime=()=>{const finite=Number.isFinite(video.duration)&&video.duration>0;seek.hidden=!finite;status.hidden=finite;if(finite)seek.value=String(video.currentTime/video.duration*100);};
    video.addEventListener('durationchange',syncTime);video.addEventListener('timeupdate',syncTime);seek.oninput=()=>{if(Number.isFinite(video.duration))video.currentTime=Number(seek.value)*video.duration/100;};
    const full=button('Full screen','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>');
-   const togglePlayback=()=>{if(video.paused)video.play().catch(()=>{});else video.pause();};
+   const togglePlayback = () => {
+    if (resumeAutoplaySound(video)) return;
+    if (video.paused) video.play().catch(() => {});
+    else video.pause();
+   };
    play.onclick=togglePlayback;
    const feedback=document.createElement('span');feedback.className='plasma-tap-feedback';feedback.setAttribute('aria-hidden','true');frame.append(feedback);
    let feedbackTimer;
-   video.addEventListener('click',()=>{const wasPaused=video.paused;togglePlayback();feedback.innerHTML=wasPaused?'<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>':'<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zm6 0h4v14h-4z" fill="currentColor"/></svg>';feedback.classList.add('visible');clearTimeout(feedbackTimer);feedbackTimer=setTimeout(()=>feedback.classList.remove('visible'),2000);});
+   video.addEventListener('click',()=>{if(resumeAutoplaySound(video))return;const wasPaused=video.paused;togglePlayback();feedback.innerHTML=wasPaused?'<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>':'<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zm6 0h4v14h-4z" fill="currentColor"/></svg>';feedback.classList.add('visible');clearTimeout(feedbackTimer);feedbackTimer=setTimeout(()=>feedback.classList.remove('visible'),2000);});
    video.addEventListener('play',()=>{play.setAttribute('aria-label','Pause');play.title='Pause';play.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z" fill="currentColor"/></svg>';});
    video.addEventListener('pause',()=>{play.setAttribute('aria-label','Play');play.title='Play';play.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';});
    mute.onclick=()=>{video.muted=!video.muted;};volume.oninput=()=>{video.volume=Number(volume.value);video.muted=video.volume===0;};
@@ -52,6 +59,7 @@
    full.onclick=async()=>{
     try{
      if(document.fullscreenElement){await document.exitFullscreen();return;}
+     resumeAutoplaySound(video);
      if(frame.requestFullscreen)await frame.requestFullscreen();
      else if(video.webkitEnterFullscreen)video.webkitEnterFullscreen();
      else document.querySelector('#stream-status').textContent='Full screen is unavailable in this browser.';
@@ -120,6 +128,17 @@
   toggle.addEventListener('click',()=>setOpen(true));
   close.addEventListener('click',()=>setOpen(false,true));
   menu.addEventListener('click',event=>{if(event.target.closest('a'))setOpen(false);});
+  header.addEventListener('click', event => {
+   const watch = event.target.closest('.plasma-public-watch, .plasma-public-mobile-watch a');
+   if (!watch || onExchange || event.defaultPrevented || event.button !== 0 ||
+       event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+   const player = document.querySelector('#watch-player');
+   if (!player) return;
+   event.preventDefault();
+   resumeAutoplaySound(player.querySelector('#iptv-video'));
+   player.scrollIntoView({ block: 'start' });
+  });
+
   header.addEventListener('keydown',event=>{
    if(!menu.classList.contains('is-open'))return;
    if(event.key==='Escape'){event.preventDefault();setOpen(false,true);}
