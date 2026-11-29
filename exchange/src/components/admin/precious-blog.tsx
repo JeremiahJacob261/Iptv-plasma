@@ -11,9 +11,9 @@ function toDateInput(value: string) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 const formatDate = (value?: string) => value ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "";
-const readImage = (file: File) => new Promise<string>((resolve, reject) => {
+const readImagePreview = (file: File) => new Promise<string>((resolve, reject) => {
   const reader = new FileReader();
-  reader.onload = () => resolve(String(reader.result).split(",")[1]);
+  reader.onload = () => resolve(String(reader.result));
   reader.onerror = () => reject(new Error("The image could not be opened."));
   reader.readAsDataURL(file);
 });
@@ -25,11 +25,13 @@ export default function PreciousBlog() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadPreview, setUploadPreview] = useState("");
   const isBusy = isSaving || isUploading;
   const [notice, setNotice] = useState("");
-  const previewImage = form.featuredImage.startsWith("/api/blog-image?")
+  const savedPreview = form.featuredImage.startsWith("/api/blog-image?")
     ? form.featuredImage.replace("/api/blog-image?", "/api/admin/blog-image?")
     : form.featuredImage;
+  const previewImage = uploadPreview || savedPreview;
   const loadPosts = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -55,18 +57,20 @@ export default function PreciousBlog() {
     setIsUploading(true);
     setNotice("");
     try {
+      const preview = await readImagePreview(file);
+      setUploadPreview(preview);
       const response = await fetch("/api/admin/blog-image", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: await readImage(file) })
+        body: JSON.stringify({ image: preview.split(",")[1] })
       });
       if (response.status === 401) throw new Error("Your session expired. Sign in again in another tab, then retry the upload.");
       const data = await response.json();
       if (!response.ok || !data.url) throw new Error(data.error || "The image could not be uploaded.");
       update("featuredImage", data.url);
-      setNotice("Image uploaded. Save the article to keep it.");
+      setNotice("Image uploaded. Save changes or publish to attach it to the article.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "The image could not be uploaded.");
-    } finally { setIsUploading(false); }
+    } finally { setUploadPreview(""); setIsUploading(false); }
   }
 
   async function submit(action: "save" | "publish" | "unpublish") {
@@ -103,8 +107,9 @@ export default function PreciousBlog() {
       <div className="admin-panel pm-admin-editor">
         <div className="admin-panel-head"><h2>{form.id ? "Edit article" : "New article"}</h2><span className={`pm-status-badge ${form.status}`}>{form.status === "published" ? "Published" : "Draft"}</span></div>
         {isPreview ? <article className="pm-admin-preview">
-          <p className="pm-admin-date">PlasmaX · {form.publishedAt || "Publication date not set"}</p><h1>{form.title || "Article title"}</h1>
-          {form.featuredImage && <img src={previewImage} alt="Featured image preview" />}
+          {previewImage && <img src={previewImage} alt="Featured image preview" />}
+          <h1>{form.title || "Article title"}</h1>
+          <p className="pm-admin-date">PlasmaX · {form.publishedAt || "Publication date not set"}</p>
           <div>{(form.content || "Your article preview will appear here.").split(/\n\s*\n/).map((block, index) => <p key={index}>{block}</p>)}</div>
         </article> : <div className="pm-admin-fields">
           <label>Title<input value={form.title} maxLength={180} onChange={event => update("title", event.target.value)} placeholder="A clear article title" /></label>
@@ -115,7 +120,7 @@ export default function PreciousBlog() {
               if (file) void upload(file);
             }} /></label>
             <small>{isUploading ? "Uploading image…" : "JPEG, PNG or WebP · Up to 3 MB"}</small>
-            {form.featuredImage && <div><img src={previewImage} alt="Current featured image" /><button type="button" className="pm-admin-secondary" disabled={isBusy} onClick={() => update("featuredImage", "")}>Remove image</button></div>}
+            {previewImage && <div><img src={previewImage} alt="Current featured image" /><button type="button" className="pm-admin-secondary" disabled={isBusy} onClick={() => update("featuredImage", "")}>Remove image</button></div>}
           </div>
           <label>Publication date<input type="datetime-local" value={form.publishedAt} onChange={event => update("publishedAt", event.target.value)} /></label>
           <label className="pm-content-field">Article content<textarea value={form.content} maxLength={30000} onChange={event => update("content", event.target.value)} placeholder="Write the article here. Separate paragraphs with a blank line." rows={15} /><small>{form.content.length.toLocaleString()} / 30,000 characters · Plain text paragraphs</small></label>

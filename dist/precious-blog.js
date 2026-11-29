@@ -75,7 +75,19 @@
     link.className = 'pm-post-card';
     link.href = postHref(post.slug);
     if (hasImage(post)) {
-      const image = document.createElement('img'); image.className = 'pm-post-image'; image.src = post.featuredImage; image.alt = ''; image.loading = 'lazy'; link.append(image);
+      const image = document.createElement('img');
+      image.className = 'pm-post-image';
+      image.alt = '';
+      image.loading = 'lazy';
+      image.addEventListener('error', () => image.remove(), { once: true });
+      image.src = post.featuredImage;
+      if (headingTag === 'h2') {
+        const backdrop = image.cloneNode();
+        backdrop.className = 'pm-post-backdrop';
+        backdrop.addEventListener('error', () => backdrop.remove(), { once: true });
+        link.append(backdrop);
+      }
+      link.append(image);
     }
     const body = document.createElement('div'); body.className = 'pm-post-content';
     const date = document.createElement('span'); date.className = 'pm-post-date'; date.textContent = dateText(post.publishedAt);
@@ -110,8 +122,17 @@
       const post = data.post; container.replaceChildren();
       const date = document.createElement('p'); date.className = 'pm-article-meta'; date.textContent = `PlasmaX · ${dateText(post.publishedAt)}`;
       const title = document.createElement('h1'); title.textContent = post.title;
-      container.append(date, title);
-      if (hasImage(post)) { const image = document.createElement('img'); image.className = 'pm-article-image'; image.src = post.featuredImage; image.alt = ''; image.loading = 'eager'; container.append(image); }
+      const header = document.createElement('header');
+      if (hasImage(post)) {
+        const image = document.createElement('img');
+        image.className = 'pm-article-image';
+        image.alt = '';
+        image.addEventListener('error', () => image.remove(), { once: true });
+        image.src = post.featuredImage;
+        header.append(image);
+      }
+      header.append(title, date);
+      container.append(header);
       const content = document.createElement('div'); content.className = 'pm-article-content';
       String(post.content || '').split(/\n\s*\n/).filter(Boolean).forEach(chunk => { const paragraph = document.createElement('p'); paragraph.textContent = chunk; content.append(paragraph); });
       container.append(content);
