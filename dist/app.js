@@ -41,6 +41,7 @@ function parsePlaylist(text, base = location.href) {
 const form = document.querySelector('#m3u-form');
 const DEFAULT_PLAYLIST = 'https://iptv-org.github.io/iptv/index.category.m3u';
 const KIDS_PLAYLIST = 'https://iptv-org.github.io/iptv/categories/kids.m3u';
+const PREFERRED_NEWS_FEED = 'https://tvsen6.aynaott.com/cnn/index.m3u8';
 let catalogPromise;
 const savedFavorites = store.get('iptv-favorites', []);
 let channels = [], hls, active, pageSize = 10, playAttempt = 0, loadAttempt = 0, playlistRequest, playTimeout;
@@ -90,6 +91,10 @@ async function loadPlaylist(url, file, scroll = true, autoplay = false) {
   }
   nextChannels = parsePlaylist(text, base);
   if (publicPlaylist) nextChannels.forEach(channel => { channel.analyticsPublic = true; });
+  if (publicPlaylist && url === DEFAULT_PLAYLIST) {
+   const preferred = nextChannels.findIndex(channel => channel.id === 'CNN.us@SD' && channel.url === PREFERRED_NEWS_FEED);
+   if (preferred > 0) nextChannels.unshift(nextChannels.splice(preferred, 1)[0]);
+  }
   if (!nextChannels.length) throw Error('No playable channels were found. Try another M3U playlist or directory selection.');
  } catch (error) {
   if (attempt !== loadAttempt) return;
