@@ -1,4 +1,4 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),{JSDOM}=require('/tmp/iptv-tests/node_modules/jsdom');
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),{JSDOM}=require('../exchange/node_modules/jsdom');
 const tick=()=>new Promise(r=>setImmediate(r));
 const data={url:'https://x.com/u/status/123',title:'Video <img src=x onerror=alert(1)>',author:{name:'Creator',username:'creator'},state:'video',createdAt:'2026-10-20T15:00:00Z',initialIndex:0,videos:[{poster:'',sources:[{type:'mp4',url:'https://video.twimg.com/a.mp4',label:'720 × 1280'},{type:'mp4',url:'https://video.twimg.com/b.mp4',label:'320 × 568'}]},{poster:'',sources:[{type:'mp4',url:'https://video.twimg.com/c.mp4',label:'MP4'}]}]};
 function setup(fetcher=async()=>({ok:true,json:async()=>data})){
