@@ -19,18 +19,5 @@
 }
 .adsterra-watch { color: #d0c4d8; }
 @media (max-width: 700px) {
-  #watch-player > .adsterra-watch { order: 1; }
   .adsterra-social { width: calc(100% + 32px); margin-inline: -16px; }
-}
-@media (min-width: 701px) {
-  #watch-player:has(> .adsterra-watch > *) > .channel-sidebar { grid-row: 1 / span 2; }
-  #watch-player > .video-pane { grid-area: 1 / 2; }
-  #watch-player > .adsterra-watch { grid-area: 2 / 2; }
-}
-@media (min-width: 1200px) {
-  #watch-player:has(> .adsterra-watch > *) {
-    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr) 184px;
-  }
-  #watch-player:has(> .adsterra-watch > *) > .channel-sidebar { grid-row: 1; }
-  #watch-player > .adsterra-watch { grid-area: 1 / 3; align-self: start; }
 }

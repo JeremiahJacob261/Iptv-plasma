@@ -1,6 +1,37 @@
+@import url('/public-navigation.css?v=3');
 .plasma-platforms{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:24px 0}.plasma-platforms a{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 24px;border-radius:10px;background:#00ff24;color:#171422;text-decoration:none;font-weight:600}.plasma-platforms a:hover{outline:2px solid #171422;outline-offset:3px}.plasma-video-frame{position:relative;min-width:0;isolation:isolate;background:#000;overflow:hidden;border-radius:12px}.plasma-video-frame>video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain}.plasma-watermark{position:absolute;bottom:56px;right:12px;display:flex;align-items:center;gap:6px;padding:5px 8px;background:#171422;color:#fff;border-radius:6px;pointer-events:none;user-select:none;opacity:.85;line-height:1.2;font-weight:600;z-index:2}.plasma-watermark img{width:28px;height:28px;display:block}.plasma-video-frame:fullscreen{width:100vw;height:100dvh;border-radius:0;display:flex;align-items:center;justify-content:center}.plasma-video-frame:fullscreen>video{width:100%;height:100%;aspect-ratio:auto;object-fit:contain}.plasma-video-frame:fullscreen .plasma-watermark{bottom:64px;right:20px}.plasma-ad{margin:32px auto;max-width:1100px;padding:16px;border:1px solid #bbb;text-align:center;border-radius:10px}.plasma-ad>p{margin:0 0 12px}.plasma-ad[hidden]{display:none}.plasma-ad ins{display:block;min-height:100px}.plasma-brand-preview{width:100%;height:auto;object-fit:contain}.plasma-profile-link{display:inline-flex;min-height:44px;align-items:center;padding:8px 12px}@media(max-width:700px){.plasma-platforms a{flex:1;padding:10px 16px}.plasma-watermark{bottom:52px;right:8px;padding:4px 6px}.plasma-ad{margin:24px 0;padding:12px}}
 #link-7-15{flex-shrink:0;min-width:136px}#image-8-15{width:150px;max-width:100%;height:auto}
 
 /* Smooth browser navigation while honouring the visitor’s motion preference. */
 @media (prefers-reduced-motion: no-preference){html{scroll-behavior:smooth}}
 @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+
+/* Compact playback bar */
+.plasma-video-frame{position:relative;background:#000;overflow:hidden}
+.plasma-controls{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:8px;padding:24px 14px 10px;background:linear-gradient(transparent,rgba(0,0,0,.94));color:#fff;z-index:4}
+.plasma-controls button{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:6px;color:#fff;background:transparent;cursor:pointer}
+.plasma-controls button:hover,.plasma-controls button:focus-visible{background:#693695;outline:2px solid #cfb0ed}
+.plasma-controls svg{width:22px;height:22px}.plasma-controls input{width:90px;accent-color:#bd88ec}.plasma-live-indicator{margin-left:auto;color:#fff;font-weight:700;letter-spacing:.06em}.plasma-live-indicator:before{content:'';display:inline-block;width:7px;height:7px;background:#f24b4b;border-radius:50%;margin-right:7px}.plasma-video-frame:fullscreen{display:flex;align-items:center;background:#000}.plasma-video-frame:fullscreen video{width:100%;max-height:100vh}@media(max-width:600px){.plasma-controls{padding:18px 6px 5px;gap:2px}.plasma-controls input{width:60px}}
+
+
+.plasma-tap-feedback{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:72px;height:72px;border-radius:50%;background:rgba(0,0,0,.65);color:white;opacity:0;pointer-events:none;transition:opacity .18s;z-index:5}.plasma-tap-feedback.visible{opacity:1}.plasma-tap-feedback svg{width:32px;height:32px}@media(prefers-reduced-motion:reduce){.plasma-tap-feedback{transition:none}}
+
+/* SparkExchange widget within the PlasmaX homepage. */
+.sparkexchange-promo{max-width:1120px;margin:24px auto 36px;padding:clamp(16px,3vw,28px);border:1px solid rgba(232,176,41,.35);border-radius:16px;background:linear-gradient(135deg,#17120b,#21190d 50%,#120f0b);color:#fff}
+.sparkexchange-promo-heading{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:16px;margin:0 0 16px}
+.sparkexchange-promo-logo{display:block;width:64px;height:64px;object-fit:contain;border-radius:12px}
+.sparkexchange-promo h2{margin:0 0 4px;font-size:clamp(1.55rem,3vw,2.2rem);line-height:1.15;letter-spacing:-.025em;text-wrap:balance}
+.sparkexchange-promo-intro p{margin:0;max-width:60ch;color:#e2d6ba;font-size:.98rem;line-height:1.45}
+.sparkexchange-promo-visit{display:inline-flex;min-height:44px;align-items:center;justify-content:center;padding:10px 18px;border-radius:9px;background:#eeb72f;color:#211608;text-decoration:none;font-weight:700;white-space:nowrap;transition:background-color .18s ease,transform .18s ease}
+.sparkexchange-promo-visit:hover{background:#ffcc4d;transform:translateY(-2px)}
+.sparkexchange-promo-visit:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#sparkexchange-widget{display:block;width:100%;height:760px;min-height:650px;border:0;border-radius:12px;background:#0a0a0a}
+@media(max-width:700px){.sparkexchange-promo{box-sizing:border-box;width:100vw;max-width:none;margin:18px 0 28px;margin-left:calc(50% - 50vw);padding:14px 4px;border-radius:0;border-left:0;border-right:0}.sparkexchange-promo-heading{grid-template-columns:44px minmax(0,1fr);gap:8px 10px;margin-bottom:12px}.sparkexchange-promo-logo{width:44px;height:44px}.sparkexchange-promo h2{font-size:1.4rem}.sparkexchange-promo-visit{grid-column:2;justify-self:start}.sparkexchange-promo-intro p{font-size:.91rem}#sparkexchange-widget{height:780px}}
+@media(prefers-reduced-motion:reduce){.sparkexchange-promo-visit{transition:none}.sparkexchange-promo-visit:hover{transform:none}}
+
+#social-viewing-categories{margin-bottom:36px}#social-viewing-title{font-size:24px;line-height:1.3;margin:0 0 20px;color:#fff}.platform-viewer-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.platform-viewer-links a{display:flex;flex-direction:column;gap:8px;padding:24px;border-radius:12px;background:#211929;color:#cfb0ed;text-decoration:none;border:1px solid #594566}.platform-viewer-links a:hover{background:#302039}.platform-viewer-links a:focus-visible{outline:2px solid #cfb0ed;outline-offset:4px}.platform-viewer-links span{color:#e0d5e8;font-size:16px;line-height:1.5}@media(max-width:600px){.platform-viewer-links{grid-template-columns:1fr}.platform-viewer-links a{padding:20px}}
+@media (hover: hover) and (pointer: fine) {
+ .plasma-video-frame:has(#iptv-video) .plasma-controls { opacity: 0; transition: opacity .18s ease; }
+ .plasma-video-frame:has(#iptv-video):hover .plasma-controls, .plasma-video-frame:has(#iptv-video):focus-within .plasma-controls { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .plasma-controls { transition: none !important; } }

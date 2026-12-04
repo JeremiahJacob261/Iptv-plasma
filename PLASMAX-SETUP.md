@@ -11,13 +11,12 @@ Configured on 2026-10-25: https://twitter.com/plasma1337x and https://www.twitch
 Set xProfile and twitchURL in data/site-config.json to the buyer's actual HTTPS links and rebuild. Only supported X/Twitter and Twitch hostnames are linked. Do not guess account handles. Existing /x/ and /twitch/ pages support public video links in the native player; a profile itself is not a specific video. Personal follow/watch links appear on the homepage when configured.
 
 ## Advertising
+A-ADS is the only active ad provider. Responsive unit 2463134 is used on desktop at 125px high and unit 2463138 on phones at 75px high. Every public page has two in-page placements, separated within the content. On the IPTV home page, one banner sits directly below the feed and the second follows playlist controls; on desktop, the first banner is sized to fit fully within the initial viewport. Mobile keeps the feed's 16:9 layout. Other pages place units in the article or service content. There is no page-switch interstitial. Admin pages do not show ads.
 
-Adsterra placements are configured in `data/site-config.json`. Run `node scripts/brand-pages.mjs` after changing the configuration so the generated pages reflect it.
-
-- The homepage runs a responsive banner below the main Watch Now section and a clearly labeled sponsor link. X and Twitch show a responsive banner below the viewer controls. Published guides show a 300×250 banner after the opening text.
-- IPTV puts a short banner below the video on smaller screens and a 160-pixel rail beside it on wide screens. Rail height depends on viewport height. The 728×90 and 320×50 formats are used where they fit.
-- The Adsterra Popunder tag is loaded on the homepage. Adsterra controls its frequency. The site's previous timed overlay has been removed.
-- Adsterra supplied no ads.txt entries in this setup. The approved domain, any applicable ads.txt records and live ad fill must match the publisher dashboard.
+Google AdSense is not configured: no publisher or ad-unit IDs were supplied. `ads.txt` does not contain an AdSense seller entry. No Hilltop scripts, popunders, banners, or direct-link ads are included.
 
 ## Video watermark
 brand.js wraps newly created IPTV videos and brands existing social media frames without replacing the video, changing its source or blocking controls. The custom Full screen button targets the branded wrapper when the browser supports element fullscreen. Native iOS video fullscreen and native video control fullscreen can leave the DOM wrapper, so the page watermark cannot be guaranteed in those modes; it is a UI overlay, not burned into broadcaster video.
+
+## A-ADS placement update — 2026-11-24
+A-ADS uses two responsive in-page placements per public page. Page navigation is direct and never interrupts viewing with an interstitial. No Hilltop scripts, popunders, banners, or direct-link ads are included.

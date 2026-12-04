@@ -1,13 +1,28 @@
 'use strict';
 
 (() => {
-  const config = document.getElementById('plasma-config');
-  const ads = JSON.parse(config?.textContent || '{}').advertising;
-  if (!ads?.enabled || ads.provider !== 'adsterra') return;
+  if (document.documentElement.dataset.plasmaAdsMounted === 'true') return;
+  document.documentElement.dataset.plasmaAdsMounted = 'true';
+  const ads = {
+    "bannerKeys": {
+      "300x250": "dadf20c9f4bdd3f534ad6d79b3f0ce31",
+      "160x300": "b014e0d324909e26c6ea10597c832d3a",
+      "160x600": "ad28678d93716f4ec1cf5adfe98e2419",
+      "728x90": "5283d8af51181cc781c046e13d5dd4d5",
+      "320x50": "4e7c9d4879937b51d6b888783ff7ae59"
+    },
+    "smartLink": "https://araplhn.org/4/20541159ee7e07f2994363afd757b1a9"
+  };
+
+  const style = document.createElement('link');
+  style.rel = 'stylesheet';
+  style.href = '/ads.css';
+  document.head.append(style);
 
   const path = location.pathname.replace(/\/+$/, '') || '/';
   const player = document.querySelector('#watch-player');
-  const isWatch = path === '/iptv-player' && player;
+  const videoPane = player?.querySelector('.video-pane');
+  const isWatch = (path === '/' || path === '/iptv-player') && videoPane;
   const isSocial = path === '/x' || path === '/twitch';
   const isGuide = document.querySelector('meta[property="article:published_time"]');
   const intro = isGuide && [...document.querySelectorAll('.ct-inner-content > p')]
@@ -26,7 +41,7 @@
 
   if (isWatch) {
     slot.classList.add('adsterra-watch');
-    player.append(slot);
+    videoPane.append(slot);
   } else {
     if (isSocial) slot.classList.add('adsterra-social');
     anchor.after(slot);
@@ -44,10 +59,6 @@
   }
 
   function selectFormat() {
-    if (isWatch && matchMedia('(min-width: 1200px)').matches) {
-      return matchMedia('(min-height: 850px)').matches ? '160x600' : '160x300';
-    }
-
     const width = slot.clientWidth;
     if (!isGuide && width >= 728) return '728x90';
     if (!isGuide && width >= 320) return '320x50';

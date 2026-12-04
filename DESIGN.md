@@ -53,7 +53,7 @@ The replacement promotional artwork at /assets/plasmax-player-preview.png is an 
 
 The inline video watermark pairs the geometric mark and PlasmaX text at the lower right of native IPTV, X and Twitch video, above the native control area. It uses the existing dark purple/white roles, a 6px corner, 85% opacity and a 28px mark. The logo is noninteractive and hidden from assistive technology. dist/brand.js observes added video nodes with MutationObserver, wraps the existing IPTV video or brands the existing social media frame, and preserves the video node and source. It is a page overlay rather than a burned-in broadcast mark. Custom element fullscreen targets the branded wrapper where supported; native iOS video fullscreen can omit DOM overlays.
 
-Personal X and Twitch account links remain empty until genuine user-supplied HTTPS links are configured. Advertising is authorized but disabled: hidden placements outside the media/controls load no ad script. AdSense awaits genuine approved publisher and slot identifiers. HilltopAds remains an alternative awaiting an actual account-specific integration snippet and selection. Do not depict these integrations as active.
+Personal X and Twitch account links remain empty until genuine user-supplied HTTPS links are configured. A-ADS responsive units 2463134 (desktop, 125px high) and 2463138 (mobile, 75px high) are active. Keep two in-page placements on each public page, separated within the content. The IPTV home page keeps one directly below the feed and another after playlist controls; the first desktop banner is sized to fit fully within the initial viewport. Do not interrupt page navigation with ads. No Hilltop, popunder, or direct-link ads.
 
 ### Completed identity review
 
@@ -74,7 +74,7 @@ Reviewer purple_logo_review disposition: **SHIP**. Ten screenshots in /workspace
 
 
 ## Official account links — 2026-10-25
-User supplied twitter.com/plasma1337x and twitch.tv/plasma1337x. Homepage Follow on X and Watch on Twitch actions now link to these HTTPS profiles in new tabs with noopener/noreferrer. Existing native X/Twitch viewer routes and editorial directories remain available. This config change does not establish account live status or alter media resolution. Advertising remains disabled pending real publisher setup.
+User supplied twitter.com/plasma1337x and twitch.tv/plasma1337x. Homepage Follow on X and Watch on Twitch actions now link to these HTTPS profiles in new tabs with noopener/noreferrer. Existing native X/Twitch viewer routes and editorial directories remain available. This config change does not establish account live status or alter media resolution. At that time advertising remained disabled; current A-ADS placement is documented above.
 
 
 ## Video watermark placement — 2026-11-01
@@ -82,3 +82,39 @@ The PlasmaX logo appears by itself in the lower-right corner of each inline nati
 
 ## Landing-page organization — 2026-11-01
 The landing page presents the existing heading and description first, followed by the primary Watch Now action. Live TV, X, Twitch, and the supplied profile links form a quieter secondary group. The unchanged longer introductory copy is available through a native, keyboard-operable About the player disclosure. Features, FAQ, footer links and other site pages are retained. The homepage-only landing.css uses the existing purple palette and type scale. The static build runs landing-polish.mjs after branding and theme generation so these changes survive deployment.
+
+## Exchange below the IPTV player — 2026-11-03
+
+The existing IPTV player and channel directory lead the page; the actual SparkExchange sections follow as a subordinate PlasmaX Exchange area. The exchange widget is followed by how it works, video, speed test, features, FAQ, contact, CTA and the exchange footer. The area uses PlasmaX branding and purple/lavender accents on dark surfaces, with white and muted text.
+
+The exchange bundle loads near the section or immediately for supported section hashes; the speed test loads separately as it approaches the viewport. An open Shadow DOM and its own stylesheet isolate exchange styling from the player. In-area links scroll to their sections and respect reduced-motion preferences; footer links reach the exchange legal pages, support and the supplied X profile.
+
+The available review images in /workspace/plasmax-below-review show desktop and mobile player, exchange preview and footer views. Visual inspection of the exchange preview and mobile footer confirms the displayed branding and layout only; these images do not establish successful swaps, provider availability, or end-to-end navigation and playback behavior.
+
+## Exchange information page — 2026-11-04
+The exchange widget stays in its existing position below the IPTV player. The guide, video, features, FAQ, contact, CTA and Exchange footer move to `/exchange/`. A prominent Exchange link in the existing header and mobile menu opens that page. Widget help links target its guide and video anchors; Start Exchange returns to the original widget at `/#exchange`. The page inherits the established PlasmaX palette, components and responsive layout. The player and channel controls remain unchanged.
+
+## Exchange and IPTV page polish — 2026-11-04
+
+This update supersedes the preceding note's Exchange-page widget and CTA placement. `/exchange/` now begins with a copy of the working exchange widget alongside a short introduction; the original widget below the IPTV player remains available. Keep the established supplied purple logo, purple actions, lavender links and dark surfaces. Clear headings, plain explanations and separated information sections replace decorative glow, gradient text, repeated cards and unsupported promotional claims. The desktop introduction and form stack on smaller screens.
+
+The widget shows each selected currency's network beside its ticker, readable amounts and the live estimated quote. Currency loading, quote failures and validation states remain explicit; an outdated or failed estimate cannot enable submission. Guide and video links reach their sections. The primary Start Exchange and closing Back to exchange actions stay at this page's `#exchange`; shared navigation on other pages targets `/exchange/#exchange`. Keep legal, support and viewing links pointed at their actual destinations.
+
+The new `/iptv/` promotional page uses the same identity, an actual player preview, concise directory/playlist/favourites explanations and links to the X and Twitch viewers. Its primary Open IPTV player action opens `/`. Availability copy states that channels depend on the broadcaster and location.
+
+Browser verification covered live currency loading, quote estimates and provider guide playback. Transaction creation and contact submission were tested with mocked responses; no real exchange transaction or support email was sent. Those checks establish the interface behavior, not completed swaps or email delivery.
+
+## Direct IPTV entry — 2026-11-04
+The user removed the standalone IPTV promotional page. IPTV navigation and the Exchange-page IPTV action open the existing player at `/` directly. Both `/iptv` and `/iptv/` redirect to the player. The player and channel files remain unchanged.
+
+## Official account embeds — 2026-11-05
+The X and Twitch links in the top navigation now open `/x-feed/` and `/twitch-feed/` on PlasmaX. The X page uses the standard X timeline embed for `plasma1337x`, isolated from the main origin. The Twitch page uses the official channel player for `plasma1337x`, with the current hostname supplied as its required parent and autoplay disabled. Each page has a reload action. The separate native X/Twitch viewing tools remain on Categories. Display, offline status and access restrictions are controlled by each provider; the experimental public-feed reader is removed.
+
+## Edge-to-edge social frames — 2026-11-05
+The official account embed pages now use minimal HTML with the provider iframe filling the available viewport, including dynamic mobile viewport height. PlasmaX header/footer, margins, side padding, borders and rounded frames are removed from those two pages. The top navigation elsewhere still opens them, and browser Back returns to the previous page. X retains its standard provider embed and availability restrictions; Twitch retains its required current-host parent parameter.
+
+## Twitch stream and chat — 2026-11-05
+The account Twitch page shows the official player and chat side by side on wide screens and stacked below 800px. Both use the current hostname as their required parent. They initialize once near the viewport, without autoplay or polling. Existing navigation, footer and document scrolling remain available; the embed area has no side gutters. Twitch controls offline state and chat login requirements.
+
+## Direct social profile links — 2026-11-06
+At the user's request, `/x-feed/` and `/twitch-feed/` now show the respective brand logo and a direct link to the plasma1337x profile. No social frames, timeline fetching, provider scripts, or chat load on these pages. Shared navigation and footer remain. The separate native viewing tools remain available under Categories.

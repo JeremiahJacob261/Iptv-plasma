@@ -1,7 +1,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const {JSDOM} = require('/tmp/iptv-tests/node_modules/jsdom');
+const {JSDOM} = require('../exchange/node_modules/jsdom');
 const app=fs.readFileSync('dist/app.js','utf8');
 const html=fs.readFileSync('dist/iptv-player/index.html','utf8');
 const catalog=JSON.parse(fs.readFileSync('dist/playlist-sources.json','utf8'));
@@ -30,7 +30,7 @@ function setup({playlist=sample, apiError=null, noTimeout=false, savedFavorites=
  if(noTimeout)w.AbortSignal.timeout=undefined;
  if(savedFavorites!==null)w.localStorage.setItem('iptv-favorites',savedFavorites);
  w.fetch=async(url)=>{requests.push(url);if(url==='/playlist-sources.json')return {ok:true,json:async()=>catalog};return {ok:!apiError,json:async()=>apiError?{error:apiError}:{text:playlist,url:'https://source.example/list.m3u'}};};
- w.eval(app+'\nwindow.loadPlaylist=loadPlaylist;window.parsePlaylist=parsePlaylist;');return {dom,w,requests,instances};
+ w.eval(app+'\nwindow.loadPlaylist=loadPlaylist;window.parsePlaylist=parsePlaylist;');w.eval(fs.readFileSync('dist/brand.js','utf8'));return {dom,w,requests,instances};
 }
 test('directory playlist loads through same-origin API without AbortSignal.timeout or scrolling support',async()=>{
  const s=setup({noTimeout:true,savedFavorites:'{"invalid":"value"}'});
@@ -42,10 +42,10 @@ test('directory playlist loads through same-origin API without AbortSignal.timeo
   assert.equal(s.w.document.querySelector('#m3u-form button').disabled,false);
  }finally{s.dom.window.close();}
 });
-test('real country/category/language playlists parse and render without mislabeling UI errors as CORS',async()=>{
- for(const file of ['/tmp/iptv-ng.m3u','/tmp/iptv-us.m3u','/tmp/iptv-news.m3u','/tmp/iptv-english.m3u']){
-  const s=setup({playlist:fs.readFileSync(file,'utf8')});
-  try{await s.w.loadPlaylist('https://example.com/list.m3u');assert.match(s.w.document.querySelector('#player-status').textContent,/channels loaded/);assert(s.w.document.querySelectorAll('.channel-row').length>0);}finally{s.dom.window.close();}
+test('country/category/language playlist routes parse and render without mislabeling UI errors as CORS',async()=>{
+ for(const path of ['countries/ng.m3u','countries/us.m3u','categories/news.m3u','languages/eng.m3u']){
+  const s=setup();
+  try{const url='https://iptv-org.github.io/iptv/'+path;await s.w.loadPlaylist(url);assert(s.requests.includes('/api/playlist?url='+encodeURIComponent(url)));assert.match(s.w.document.querySelector('#player-status').textContent,/channels loaded/);assert(s.w.document.querySelectorAll('.channel-row').length>0);}finally{s.dom.window.close();}
  }
 });
 test('search, groups, favorite add/remove, persistence, empty result and playlist replacement',async()=>{
@@ -63,7 +63,7 @@ test('search, groups, favorite add/remove, persistence, empty result and playlis
   await s.w.loadPlaylist('https://source.example/next.m3u');assert.equal(d.querySelector('#channel-group').value,'');assert.equal(d.querySelectorAll('.channel-row').length,3);
  }finally{s.dom.window.close();}
 });
-test('HLS switching, direct-to-relay fallback, HTTP compatibility, fatal errors and Stop',async()=>{
+test('HLS switching, direct-to-relay fallback, HTTP compatibility, fatal errors and playlist replacement',async()=>{
  const s=setup(),d=s.w.document;
  try{
   await s.w.loadPlaylist('https://source.example/list.m3u');d.querySelector('.channel-play').click();await tick();
@@ -71,8 +71,7 @@ test('HLS switching, direct-to-relay fallback, HTTP compatibility, fatal errors 
   first.handlers.error(null,{fatal:true,type:'network'});await tick();const relay=s.instances.at(-1);assert(first.destroyed);assert.match(relay.url,/^\/api\/stream\?url=/);
   relay.handlers.error(null,{fatal:true,type:'network',response:{code:403}});await tick();assert.equal(d.querySelector('#current-channel').textContent,'Channel Two');
   d.querySelectorAll('.channel-play')[1].click();await tick();assert(relay.destroyed);assert.match(s.instances.at(-1).url,/^\/api\/stream\?url=http/);
-  d.querySelector('#stop-playback').click();assert(s.instances.at(-1).destroyed);assert.match(d.querySelector('#stream-status').textContent,/stopped/);assert.equal(d.querySelector('video').hasAttribute('src'),false);
-  d.querySelector('#player-http').checked=true;d.querySelector('.channel-play').click();await tick();assert.match(s.instances.at(-1).url,/^\/api\/stream\?url=/);
+  await s.w.loadPlaylist('https://source.example/replacement.m3u');assert(s.instances.at(-1).destroyed);assert.equal(d.querySelector('video').hasAttribute('src'),false);
  }finally{s.dom.window.close();}
 });
 test('uploads, quoted metadata commas, unsafe URLs, malformed data and service failure',async()=>{
@@ -88,21 +87,24 @@ test('uploads, quoted metadata commas, unsafe URLs, malformed data and service f
 });
 test('large playlists render progressively and searches cover channels beyond first page',async()=>{
  const s=setup({playlist:'#EXTM3U\n'+Array.from({length:230},(_,i)=>`#EXTINF:-1,Station ${i}\nhttps://example.com/${i}.m3u8`).join('\n')});
- try{await s.w.loadPlaylist('https://source.example/list.m3u');const d=s.w.document;assert.equal(d.querySelectorAll('.channel-row').length,100);d.querySelector('#load-more-channels').click();assert.equal(d.querySelectorAll('.channel-row').length,200);d.querySelector('#channel-search').value='Station 229';d.querySelector('#channel-search').dispatchEvent(new s.w.Event('input'));assert.equal(d.querySelectorAll('.channel-row').length,1);}finally{s.dom.window.close();}
+ try{await s.w.loadPlaylist('https://source.example/list.m3u');const d=s.w.document;assert.equal(d.querySelectorAll('.channel-row').length,10);d.querySelector('#load-more-channels').click();assert.equal(d.querySelectorAll('.channel-row').length,20);d.querySelector('#channel-search').value='Station 229';d.querySelector('#channel-search').dispatchEvent(new s.w.Event('input'));assert.equal(d.querySelectorAll('.channel-row').length,1);}finally{s.dom.window.close();}
 });
 
-test('recommendations load by default and source controls stay visible on mobile',async()=>{
+test('recommendations load by default and source disclosure opens on mobile',async()=>{
  const s=setup(),d=s.w.document;
  try{
   await tick();
   s.w.matchMedia=()=>({matches:true});
-  assert(d.querySelector('section.playlist-setup #playlist-url'));
-  assert(!d.querySelector('details.playlist-setup'));
+  const disclosure=d.querySelector('details.playlist-setup');
+  assert(disclosure.querySelector('#playlist-url'));
+  assert.equal(disclosure.open,false);
+  disclosure.querySelector('summary').click();
+  assert.equal(disclosure.open,true);
   assert(!d.querySelector('#see-recommendation'));
   assert(s.requests.some(url=>url==='/api/playlist?url='+encodeURIComponent('https://iptv-org.github.io/iptv/index.category.m3u')));
   assert.equal(d.querySelector('#playlist-url').value,'https://iptv-org.github.io/iptv/index.category.m3u');
   assert(d.querySelector('#watch-player'));
-  assert(d.querySelector('.playlist-setup').compareDocumentPosition(d.querySelector('#watch-player'))&s.w.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert(d.querySelector('.playlist-setup').compareDocumentPosition(d.querySelector('#watch-player'))&s.w.Node.DOCUMENT_POSITION_PRECEDING);
   assert(!d.querySelector('.playlist-setup').hidden);
   assert(d.querySelector('#builtin-playlist').options.length>1000);
   const search=d.querySelector('#playlist-source-search');search.value='Nigeria';search.dispatchEvent(new s.w.Event('input'));
@@ -117,14 +119,18 @@ test('explicit playlist links load directly without requiring the recommendation
  const s=setup({url:'https://player.example/iptv-player/?playlist='+encodeURIComponent(source)});
  try{await tick();assert(s.requests.includes('/api/playlist?url='+encodeURIComponent(source)));assert(s.w.document.querySelector('#watch-player'));assert.equal(s.w.document.querySelector('#playlist-url').value,source);}finally{s.dom.window.close();}
 });
-test('both user-supplied aggregate playlists parse, deduplicate feeds, and retain selectable categories',async()=>{
- for(const file of ['/tmp/iptv-org-main','/tmp/iptv-org-category']){
-  const s=setup({playlist:fs.readFileSync(file,'utf8')});
+test('both official aggregate playlist routes parse, deduplicate feeds, and retain selectable categories',async()=>{
+ const feeds=Array.from({length:10001},(_,i)=>'#EXTINF:-1 group-title="News",Station '+i+'\nhttps://example.com/'+i+'.m3u8');
+ const playlist='#EXTM3U\n'+[...feeds,feeds[0]].join('\n');
+ for(const path of ['index.m3u','index.category.m3u']){
+  const url='https://iptv-org.github.io/iptv/'+path;
+  const s=setup({playlist});
   try{
-   await s.w.loadPlaylist('https://iptv-org.github.io/iptv/index.category.m3u');
-   const parsed=s.w.parsePlaylist(fs.readFileSync(file,'utf8'),'https://iptv-org.github.io/iptv/index.category.m3u');
+   await s.w.loadPlaylist(url);
+   assert(s.requests.includes('/api/playlist?url='+encodeURIComponent(url)));
+   const parsed=s.w.parsePlaylist(playlist,url);
    assert(parsed.length>10000);assert.equal(new Set(parsed.map(x=>x.url)).size,parsed.length);
-   const d=s.w.document;assert.equal(d.querySelectorAll('.channel-row').length,100);
+   const d=s.w.document;assert.equal(d.querySelectorAll('.channel-row').length,10);
    assert([...d.querySelector('#channel-group').options].some(x=>x.value==='News'));
    d.querySelector('#channel-group').value='News';d.querySelector('#channel-group').dispatchEvent(new s.w.Event('change'));
    assert(d.querySelectorAll('.channel-row').length>0);
@@ -144,9 +150,8 @@ test('same-station alternatives are tried without switching to a different chann
   let player=s.instances.at(-1);assert.equal(player.url,'https://example.com/blocked.m3u8');
   player.handlers.error(null,{fatal:true,type:'network',response:{code:403}});await tick();player=s.instances.at(-1);assert.match(player.url,/api\/stream/);
   player.handlers.error(null,{fatal:true,type:'network',response:{code:403}});await tick();player=s.instances.at(-1);assert.equal(player.url,'https://backup.example.com/live.m3u8');
-  assert.equal(d.querySelector('#channel-source').href,'https://backup.example.com/live.m3u8');
   assert.equal(d.querySelectorAll('#watch-player iframe').length,0);assert.equal(d.querySelector('#watch-player video').tagName,'VIDEO');
-  d.querySelector('video').onplaying();assert.match(d.querySelector('#stream-status').textContent,/alternative public feed/);
+  d.querySelector('video').dispatchEvent(new s.w.Event('playing'));assert.equal(d.querySelector('video').dataset.loading,'false');assert.equal(d.querySelector('#current-channel').textContent,'Station');
  }finally{s.dom.window.close();}
 });
 test('playlist station IDs and declared request headers are retained and used by the relay',async()=>{
@@ -156,16 +161,16 @@ test('playlist station IDs and declared request headers are retained and used by
   s.w.document.querySelector('.channel-play').click();await tick();assert.match(s.instances.at(-1).url,/ua=Example%20Player/);assert.match(s.instances.at(-1).url,/referrer=https%3A%2F%2Fprovider/);
  }finally{s.dom.window.close();}
 });
-test('explicit full-screen control targets the video element',async()=>{
- const s=setup(),d=s.w.document;try{await s.w.loadPlaylist('https://example.com/list.m3u');let calls=0;d.querySelector('video').requestFullscreen=async()=>{calls++;};d.querySelector('#fullscreen-playback').click();await tick();assert.equal(calls,1);}finally{s.dom.window.close();}
+test('full-screen control targets the branded frame',async()=>{
+ const s=setup(),d=s.w.document;try{await s.w.loadPlaylist('https://example.com/list.m3u');let calls=0;d.querySelector('[data-plasma-player]').requestFullscreen=async()=>{calls++;};d.querySelector('button[aria-label="Full screen"]').click();await tick();assert.equal(calls,1);}finally{s.dom.window.close();}
 });
-test('failed channels advance within the active filter and Stop cancels the pending startup timeout',async()=>{
- const s=setup(),d=s.w.document;try{await s.w.loadPlaylist('https://source.example/list.m3u');const group=d.querySelector('#channel-group');group.value='News';group.dispatchEvent(new s.w.Event('change'));d.querySelector('.channel-play').click();await tick();s.instances.at(-1).handlers.error(null,{fatal:true,type:'network'});await tick();s.instances.at(-1).handlers.error(null,{fatal:true,type:'network'});await tick();assert.equal(d.querySelector('#current-channel').textContent,'News Three');d.querySelector('#stop-playback').click();assert.match(d.querySelector('#stream-status').textContent,/stopped/);}finally{s.dom.window.close();}
+test('failed channels advance within the active filter and playlist replacement tears down playback',async()=>{
+ const s=setup(),d=s.w.document;try{await s.w.loadPlaylist('https://source.example/list.m3u');const group=d.querySelector('#channel-group');group.value='News';group.dispatchEvent(new s.w.Event('change'));d.querySelector('.channel-play').click();await tick();s.instances.at(-1).handlers.error(null,{fatal:true,type:'network'});await tick();s.instances.at(-1).handlers.error(null,{fatal:true,type:'network'});await tick();assert.equal(d.querySelector('#current-channel').textContent,'News Three');const player=s.instances.at(-1);await s.w.loadPlaylist('https://source.example/replacement.m3u');assert(player.destroyed);}finally{s.dom.window.close();}
 });
 test('automatic channel skipping stops after five unsuccessful channels',async()=>{
  const list='#EXTM3U\n'+Array.from({length:7},(_,i)=>`#EXTINF:-1 group-title="News",Station ${i+1}\nhttps://example.com/${i+1}.m3u8`).join('\n');const s=setup({playlist:list}),d=s.w.document;
  try{await s.w.loadPlaylist('https://source.example/list.m3u');d.querySelector('.channel-play').click();await tick();for(let i=0;i<5;i++){s.instances.at(-1).handlers.error(null,{fatal:true,type:'network'});await tick();s.instances.at(-1).handlers.error(null,{fatal:true,type:'network'});await tick();}assert.equal(d.querySelector('#current-channel').textContent,'Station 5');assert.match(d.querySelector('#stream-status').textContent,/Select another channel/);}finally{s.dom.window.close();}
 });
-test('startup timeout moves forward while stale timeout after Stop cannot restart playback',async()=>{
- const s=setup(),d=s.w.document;try{await s.w.loadPlaylist('https://source.example/list.m3u');const original=s.w.setTimeout.bind(s.w);let timeout; s.w.setTimeout=(fn,ms,...args)=>ms===20000?(timeout=fn,42):original(fn,ms,...args);d.querySelector('.channel-play').click();await tick();assert.equal(typeof timeout,'function');timeout();await tick();assert.equal(d.querySelector('#current-channel').textContent,'Channel Two');const stale=timeout;d.querySelector('#stop-playback').click();stale();await tick();assert.match(d.querySelector('#stream-status').textContent,/stopped/);assert.equal(d.querySelector('#current-channel').textContent,'Channel Two');}finally{s.dom.window.close();}
+test('startup timeout moves forward while stale timeout after playlist replacement cannot restart playback',async()=>{
+ const s=setup(),d=s.w.document;try{await s.w.loadPlaylist('https://source.example/list.m3u');const original=s.w.setTimeout.bind(s.w);let timeout; s.w.setTimeout=(fn,ms,...args)=>ms===20000?(timeout=fn,42):original(fn,ms,...args);d.querySelector('.channel-play').click();await tick();assert.equal(typeof timeout,'function');timeout();await tick();assert.equal(d.querySelector('#current-channel').textContent,'Channel Two');const stale=timeout;await s.w.loadPlaylist('https://source.example/replacement.m3u');const count=s.instances.length;stale();await tick();assert.equal(s.instances.length,count);assert.equal(d.querySelector('video').hasAttribute('src'),false);}finally{s.dom.window.close();}
 });
