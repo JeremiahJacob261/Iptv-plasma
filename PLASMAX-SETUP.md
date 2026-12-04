@@ -11,14 +11,13 @@ Configured on 2026-10-25: https://twitter.com/plasma1337x and https://www.twitch
 Set xProfile and twitchURL in data/site-config.json to the buyer's actual HTTPS links and rebuild. Only supported X/Twitter and Twitch hostnames are linked. Do not guess account handles. Existing /x/ and /twitch/ pages support public video links in the native player; a profile itself is not a specific video. Personal follow/watch links appear on the homepage when configured.
 
 ## Advertising
-Advertising is disabled and makes no network request until configured. The named Advertisement slot on the player pages stays hidden while disabled. It sits outside the video and controls.
 
-For Google AdSense, use an approved publisher's own display unit from https://support.google.com/adsense/answer/9190028 : set advertising.enabled=true, provider=adsense, publisherId to the real ca-pub-… identifier and slotId to its real data-ad-slot. The build generates ads.txt for that configured publisher. Invalid or missing identifiers keep ads off; no sample credentials ship in production config. The script loads asynchronously near the placement. Provider approval, site verification, consent requirements and account configuration are not established by inserting code.
+Adsterra placements are configured in `data/site-config.json`. Run `node scripts/brand-pages.mjs` after changing the configuration so the generated pages reflect it.
 
-HilltopAds requires the actual account-specific approved snippet; it has not been connected. Do not substitute an invented script URL or publisher ID.
+- The homepage runs a responsive banner below the main Watch Now section and a clearly labeled sponsor link. X and Twitch show a responsive banner below the viewer controls. Published guides show a 300×250 banner after the opening text.
+- IPTV puts a short banner below the video on smaller screens and a 160-pixel rail beside it on wide screens. Rail height depends on viewport height. The 728×90 and 320×50 formats are used where they fit.
+- The Adsterra Popunder tag is loaded on the homepage. Adsterra controls its frequency. The site's previous timed overlay has been removed.
+- Adsterra supplied no ads.txt entries in this setup. The approved domain, any applicable ads.txt records and live ad fill must match the publisher dashboard.
 
 ## Video watermark
 brand.js wraps newly created IPTV videos and brands existing social media frames without replacing the video, changing its source or blocking controls. The custom Full screen button targets the branded wrapper when the browser supports element fullscreen. Native iOS video fullscreen and native video control fullscreen can leave the DOM wrapper, so the page watermark cannot be guaranteed in those modes; it is a UI overlay, not burned into broadcaster video.
-
-## Hilltop Ads — configured 2026-11-01
-The user selected Hilltop and supplied a banner script, a popunder URL, and a direct sponsor URL. data/site-config.json enables Hilltop. dist/hilltop.js loads one labelled banner placement on the home, IPTV, X and Twitch pages only when near the viewport; the direct link is labelled Visit sponsor and uses rel=sponsored/noopener/noreferrer. The popunder is attempted on an eligible trusted background click at most once per 24 hours per browser using localStorage; controls, links, form elements, video and ad placement are excluded. Popup blockers, cleared browser storage, different devices, and the ad provider's own code affect actual behaviour. The app's cap does not control any separate popups created by third-party scripts. Browser tests mocked the provider, so successful ad fill or revenue is not certified. No Hilltop ads.txt entry was supplied.
