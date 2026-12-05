@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#191120">
+  <meta name="description" content="Check local weather and the next few hours on PlasmaX.">
+  <title>Weather | PlasmaX</title>
+  <link rel="icon" href="/assets/plasmax-mark.svg">
+  <link rel="stylesheet" href="/brand.css">
+  <link rel="stylesheet" href="/precious-metals.css">
+  <link rel="stylesheet" href="/weather.css">
+  <script defer src="/brand.js"></script>
+  <script defer src="/weather.js"></script>
+</head>
+<body class="pm-page">
+  <main class="pm-main weather-main">
+    <section aria-labelledby="weather-title">
+      <h1 id="weather-title">Weather</h1>
+      <div class="weather-search">
+        <form id="weather-form">
+          <label for="weather-city">Find a city</label>
+          <div class="weather-input">
+            <input id="weather-city" type="search" maxlength="100" minlength="2" required placeholder="Search by city name">
+            <button type="submit">Search</button>
+          </div>
+        </form>
+        <button type="button" id="weather-location">Use my location</button>
+      </div>
+      <p id="weather-status" role="status"></p>
+      <ul id="weather-results" aria-label="Matching cities" hidden></ul>
+      <section id="weather-panel" aria-labelledby="weather-place" hidden>
+        <div class="weather-header">
+          <h2 id="weather-place"></h2>
+          <fieldset class="weather-units">
+            <legend>Temperature unit</legend>
+            <label><input type="radio" name="weather-unit" value="f" checked> °F</label>
+            <label><input type="radio" name="weather-unit" value="c"> °C</label>
+          </fieldset>
+        </div>
+        <p id="weather-temp"></p>
+        <p id="weather-conditions"></p>
+        <dl class="weather-details">
+          <div><dt>Humidity</dt><dd id="weather-humidity"></dd></div>
+          <div><dt>Wind</dt><dd id="weather-wind"></dd></div>
+          <div><dt>Precipitation next hour</dt><dd id="weather-rain"></dd></div>
+        </dl>
+        <h3>Next few hours</h3>
+        <ul id="weather-hours"></ul>
+        <p id="weather-time"></p>
+      </section>
+      <p class="weather-credit">Forecast by <a href="https://www.met.no/en">MET Norway</a>. City search by <a href="https://photon.komoot.io/">Photon</a> and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
+    </section>
+  </main>
+  <footer class="pm-footer">
+    <a class="pm-brand" href="/"><img src="/assets/plasmax-mark.svg" alt=""> PlasmaX</a>
+    <nav aria-label="Footer navigation"><a href="/">Home</a><a href="/exchange/">Exchange</a><a href="/market/">Markets</a></nav>
+  </footer>
+</body>
+</html>
