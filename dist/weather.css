@@ -49,3 +49,36 @@
 .weather-credit { margin: 20px 0 0; }
 .weather-credit a { color: var(--pm-accent); text-underline-offset: 3px; }
 @media (max-width: 600px) { .weather-main { padding-top: 32px; } }
+
+.weather-main { width: min(920px, calc(100% - 32px)); }
+.weather-search { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; }
+#weather-form { max-width: none; }
+.weather-units { padding: 0 8px 3px; white-space: nowrap; }
+.weather-units label { min-height: 32px; padding-inline: 2px; }
+#weather-panel { max-width: none; }
+#weather-place:focus-visible { outline: 2px solid var(--pm-accent); outline-offset: 4px; }
+.weather-popular { margin-top: 32px; }
+.weather-popular h2 { margin: 0 0 8px; font-size: 22px; }
+#weather-popular { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; list-style: none; padding: 0; margin: 0; }
+#weather-popular li { border-bottom: 1px solid var(--pm-line); }
+#weather-popular button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 8px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+#weather-popular button:hover { background: var(--pm-surface); }
+#weather-popular strong, #weather-popular small { display: block; }
+#weather-popular small { margin-top: 4px; color: var(--pm-muted); }
+.weather-city-summary { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .weather-search { grid-template-columns: minmax(0, 1fr) auto; }
+  #weather-form { grid-column: 1 / -1; }
+  #weather-location { justify-self: start; }
+  #weather-popular { grid-template-columns: 1fr; }
+}

@@ -26,17 +26,18 @@
           </div>
         </form>
         <button type="button" id="weather-location">Use my location</button>
-      </div>
-      <p id="weather-status" role="status"></p>
-      <ul id="weather-results" aria-label="Matching cities" hidden></ul>
-      <section id="weather-panel" aria-labelledby="weather-place" hidden>
-        <div class="weather-header">
-          <h2 id="weather-place"></h2>
           <fieldset class="weather-units">
             <legend>Temperature unit</legend>
             <label><input type="radio" name="weather-unit" value="f" checked> °F</label>
             <label><input type="radio" name="weather-unit" value="c"> °C</label>
           </fieldset>
+      </div>
+      <p id="weather-status" role="status"></p>
+      <ul id="weather-results" aria-label="Matching cities" hidden></ul>
+      <section id="weather-panel" aria-labelledby="weather-place" hidden>
+        <div class="weather-header">
+          <h2 id="weather-place" tabindex="-1"></h2>
+
         </div>
         <p id="weather-temp"></p>
         <p id="weather-conditions"></p>
@@ -48,6 +49,10 @@
         <h3>Next few hours</h3>
         <ul id="weather-hours"></ul>
         <p id="weather-time"></p>
+      </section>
+      <section class="weather-popular" aria-labelledby="weather-popular-title">
+        <h2 id="weather-popular-title">Popular cities</h2>
+        <ul id="weather-popular"></ul>
       </section>
       <p class="weather-credit">Forecast by <a href="https://www.met.no/en">MET Norway</a>. City search by <a href="https://photon.komoot.io/">Photon</a> and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
     </section>

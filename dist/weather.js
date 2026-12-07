@@ -3,6 +3,15 @@
   const status = byId('weather-status');
   const results = byId('weather-results');
   const panel = byId('weather-panel');
+  const popular = [
+    ['New York', 'United States', 40.71, -74.01],
+    ['Los Angeles', 'United States', 34.05, -118.24],
+    ['Chicago', 'United States', 41.88, -87.63],
+    ['Miami', 'United States', 25.76, -80.19],
+    ['London', 'United Kingdom', 51.51, -0.13],
+    ['Lagos', 'Nigeria', 6.52, 3.38]
+  ];
+  const snapshots = new Map();
   let latest;
   let requestId = 0;
   let controller;
@@ -16,8 +25,8 @@
     return ++requestId;
   }
 
-  async function request(params) {
-    const response = await fetch('/api/weather?' + new URLSearchParams(params), { signal: controller.signal });
+  async function request(params, signal = controller?.signal) {
+    const response = await fetch('/api/weather?' + new URLSearchParams(params), { signal });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Weather is temporarily unavailable.');
     return data;
@@ -36,11 +45,43 @@
     return 'Conditions unavailable';
   }
 
+  const useFahrenheit = () => document.querySelector('[name="weather-unit"]:checked').value === 'f';
+  const temperature = c => useFahrenheit() ? Math.round(c * 1.8 + 32) + ' °F' : Math.round(c) + ' °C';
+
+  const cityRows = popular.map(([city, country, lat, lon]) => {
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    const place = document.createElement('span');
+    const label = document.createElement('strong');
+    label.textContent = city;
+    const region = document.createElement('small');
+    region.textContent = country;
+    place.append(label, region);
+    const summary = document.createElement('span');
+    summary.className = 'weather-city-summary';
+    summary.textContent = 'Loading…';
+    const name = city + ', ' + country;
+    button.append(place, summary);
+    row.append(button);
+    button.addEventListener('click', () => showWeather({ name, lat, lon }));
+    return { row, summary, name, lat, lon };
+  });
+
+  function updateCity({ name, summary }) {
+    const current = snapshots.get(name)?.forecast?.[0];
+    if (!current) return;
+    const temp = document.createElement('strong');
+    temp.textContent = temperature(current.temperature);
+    const description = document.createElement('small');
+    description.textContent = conditions(current.symbol);
+    summary.replaceChildren(temp, description);
+  }
+
   function render() {
     const { forecast, name, updatedAt } = latest;
     const [current, ...hours] = forecast;
-    const fahrenheit = document.querySelector('[name="weather-unit"]:checked').value === 'f';
-    const temperature = c => Math.round(fahrenheit ? c * 1.8 + 32 : c) + (fahrenheit ? ' °F' : ' °C');
+    const fahrenheit = useFahrenheit();
     byId('weather-place').textContent = name;
     byId('weather-temp').textContent = temperature(current.temperature);
     byId('weather-conditions').textContent = conditions(current.symbol);
@@ -76,11 +117,12 @@
   async function showWeather({ name, lat, lon }) {
     const id = start('Loading weather…');
     try {
-      const data = await request({ lat: Number(lat).toFixed(2), lon: Number(lon).toFixed(2) });
+      const data = snapshots.get(name) || await request({ lat: Number(lat).toFixed(2), lon: Number(lon).toFixed(2) });
       if (id !== requestId) return;
       latest = { ...data, name };
       render();
       status.textContent = '';
+      byId('weather-place').focus();
     } catch (error) {
       if (id === requestId) status.textContent = error.message || 'Weather is unavailable.';
     }
@@ -130,6 +172,16 @@
   });
 
   document.querySelectorAll('[name="weather-unit"]').forEach(input => input.addEventListener('change', () => {
+    cityRows.forEach(updateCity);
     if (latest && !panel.hidden) render();
   }));
+  byId('weather-popular').append(...cityRows.map(city => city.row));
+  cityRows.forEach(async city => {
+    try {
+      snapshots.set(city.name, await request({ lat: city.lat, lon: city.lon }));
+      updateCity(city);
+    } catch {
+      city.summary.textContent = 'Unavailable';
+    }
+  });
 })();
