@@ -9,8 +9,11 @@
   <link rel="icon" href="/assets/plasmax-mark.svg">
   <link rel="stylesheet" href="/brand.css">
   <link rel="stylesheet" href="/precious-metals.css">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/weather.css">
   <script defer src="/brand.js"></script>
+  <script defer src="/vendor/leaflet/leaflet.js"></script>
+  <script defer src="/weather-radar.js"></script>
   <script defer src="/weather.js"></script>
 </head>
 <body class="pm-page">
@@ -49,6 +52,25 @@
         <h3>Next few hours</h3>
         <ul id="weather-hours"></ul>
         <p id="weather-time"></p>
+      </section>
+      <section class="weather-radar" aria-labelledby="weather-radar-title">
+        <div class="weather-radar-heading">
+          <div>
+            <h2 id="weather-radar-title">Rain radar</h2>
+            <p id="weather-radar-location">U.S. radar coverage</p>
+          </div>
+          <label for="weather-radar-time">Radar snapshot
+            <select id="weather-radar-time">
+              <option value="0">Latest available</option>
+              <option value="15">15 minutes ago</option>
+              <option value="30">30 minutes ago</option>
+              <option value="45">45 minutes ago</option>
+            </select>
+          </label>
+        </div>
+        <div id="weather-radar-map" aria-label="Interactive precipitation radar map"></div>
+        <p id="weather-radar-status" role="status"></p>
+        <p class="weather-radar-note">Radar shows recent precipitation. Select a city above or below to center the map.</p>
       </section>
       <section class="weather-popular" aria-labelledby="weather-popular-title">
         <h2 id="weather-popular-title">Popular cities</h2>

@@ -116,6 +116,9 @@
 
   async function showWeather({ name, lat, lon }) {
     const id = start('Loading weather…');
+    document.dispatchEvent(new CustomEvent('weather:location', {
+      detail: { name, lat: Number(Number(lat).toFixed(2)), lon: Number(Number(lon).toFixed(2)) }
+    }));
     try {
       const data = snapshots.get(name) || await request({ lat: Number(lat).toFixed(2), lon: Number(lon).toFixed(2) });
       if (id !== requestId) return;

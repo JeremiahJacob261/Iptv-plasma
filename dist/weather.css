@@ -82,3 +82,14 @@
   #weather-location { justify-self: start; }
   #weather-popular { grid-template-columns: 1fr; }
 }
+
+.weather-radar { margin-top: 32px; }
+.weather-radar-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.weather-radar-heading h2 { margin: 0; font-size: 22px; }
+.weather-radar-heading p { margin: 5px 0 0; color: var(--pm-muted); }
+.weather-radar-heading label { display: grid; gap: 4px; color: var(--pm-muted); font-size: 13px; }
+#weather-radar-time { min-height: 44px; padding: 6px 10px; border: 1px solid var(--pm-line); border-radius: 8px; background: var(--pm-surface); color: var(--pm-text); font: inherit; }
+#weather-radar-map { height: clamp(300px, 48vw, 440px); border: 1px solid var(--pm-line); border-radius: 12px; background: #ddd; z-index: 0; }
+#weather-radar-map:focus-visible, #weather-radar-time:focus-visible { outline: 2px solid var(--pm-accent); outline-offset: 3px; }
+.weather-radar-note, #weather-radar-status { margin: 8px 0 0; color: var(--pm-muted); font-size: 13px; }
+#weather-radar-status:empty { display: none; }
