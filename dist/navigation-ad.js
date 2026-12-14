@@ -1,8 +1,15 @@
 'use strict';
-(function () {
+(async function () {
   if (location.pathname.startsWith('/admin')) return;
   if (document.documentElement.dataset.plasmaAdsMounted === 'true') return;
   document.documentElement.dataset.plasmaAdsMounted = 'true';
+
+  try {
+    const response = await fetch('/api/site-ads', { cache: 'no-store' });
+    if (!response.ok || (await response.json()).enabled !== true) return;
+  } catch {
+    return;
+  }
 
   const style = document.createElement('link');
   style.rel = 'stylesheet';
@@ -18,6 +25,12 @@
       ...(root ? root.querySelectorAll(adSelector) : [])
     ];
     existing.slice(maxAds).forEach(ad => ad.remove());
+    for (const ad of existing.slice(0, maxAds)) {
+      if (!ad.hidden) continue;
+      const frame = ad.querySelector('iframe');
+      if (frame) activateFrame(frame);
+      ad.hidden = false;
+    }
     return Math.max(0, maxAds - existing.length);
   }
 
@@ -26,6 +39,18 @@
   }
 
   const mobile = matchMedia('(max-width: 700px)');
+  function activateFrame(frame) {
+    const loadUnit = () => {
+      const id = mobile.matches ? '2463138' : '2463134';
+      if (frame.getAttribute('data-aa') === id) return;
+      frame.setAttribute('data-aa', id);
+      frame.src = 'https://acceptable.a-ads.com/' + id + '/?size=Adaptive';
+    };
+    loadUnit();
+    if (mobile.addEventListener) mobile.addEventListener('change', loadUnit);
+    else if (mobile.addListener) mobile.addListener(loadUnit);
+  }
+
   function createAd(index) {
     const ad = document.createElement('aside');
     ad.className = 'plasma-page-ad' + (index === 2 ? ' plasma-page-ad--secondary' : '');
@@ -36,15 +61,7 @@
     frame.title = 'Advertisement';
     frame.loading = 'lazy';
     frame.style.border = '0';
-    const loadUnit = () => {
-      const id = mobile.matches ? '2463138' : '2463134';
-      if (frame.getAttribute('data-aa') === id) return;
-      frame.setAttribute('data-aa', id);
-      frame.src = 'https://acceptable.a-ads.com/' + id + '/?size=Adaptive';
-    };
-    loadUnit();
-    if (mobile.addEventListener) mobile.addEventListener('change', loadUnit);
-    else if (mobile.addListener) mobile.addListener(loadUnit);
+    activateFrame(frame);
     ad.append(label, frame);
     return ad;
   }
