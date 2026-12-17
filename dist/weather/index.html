@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#191120">
-  <meta name="description" content="Check local weather and the next few hours on PlasmaX.">
+  <meta name="description" content="Interactive global weather radar, animated wind map, 48-hour scrubbable forecast charts, air quality, and 7-day outlooks on PlasmaX.">
   <title>Weather | PlasmaX</title>
   <link rel="icon" href="/assets/plasmax-mark.svg">
   <link rel="stylesheet" href="/brand.css">
@@ -16,69 +16,335 @@
   <script defer src="/weather-radar.js"></script>
   <script defer src="/weather.js"></script>
 </head>
-<body class="pm-page">
-  <main class="pm-main weather-main">
-    <section aria-labelledby="weather-title">
-      <h1 id="weather-title">Weather</h1>
-      <div class="weather-search">
-        <form id="weather-form">
-          <label for="weather-city">Find a city</label>
-          <div class="weather-input">
-            <input id="weather-city" type="search" maxlength="100" minlength="2" required placeholder="Search by city name">
-            <button type="submit">Search</button>
-          </div>
-        </form>
-        <button type="button" id="weather-location">Use my location</button>
-          <fieldset class="weather-units">
-            <legend>Temperature unit</legend>
-            <label><input type="radio" name="weather-unit" value="f" checked> °F</label>
-            <label><input type="radio" name="weather-unit" value="c"> °C</label>
-          </fieldset>
+<body class="pm-page wx-page">
+  <main class="pm-main wx-main">
+    <header class="wx-toolbar">
+      <div class="wx-title-group">
+        <h1 id="weather-title">Weather</h1>
+        <p id="wx-local-clock" class="wx-local-clock" aria-live="off"></p>
       </div>
-      <p id="weather-status" role="status"></p>
-      <ul id="weather-results" aria-label="Matching cities" hidden></ul>
-      <section id="weather-panel" aria-labelledby="weather-place" hidden>
-        <div class="weather-header">
-          <h2 id="weather-place" tabindex="-1"></h2>
 
-        </div>
-        <p id="weather-temp"></p>
-        <p id="weather-conditions"></p>
-        <dl class="weather-details">
-          <div><dt>Humidity</dt><dd id="weather-humidity"></dd></div>
-          <div><dt>Wind</dt><dd id="weather-wind"></dd></div>
-          <div><dt>Precipitation next hour</dt><dd id="weather-rain"></dd></div>
-        </dl>
-        <h3>Next few hours</h3>
-        <ul id="weather-hours"></ul>
-        <p id="weather-time"></p>
-      </section>
-      <section class="weather-radar" aria-labelledby="weather-radar-title">
-        <div class="weather-radar-heading">
-          <div>
-            <h2 id="weather-radar-title">Rain radar</h2>
-            <p id="weather-radar-location">U.S. radar coverage</p>
+      <div class="wx-controls-bar">
+        <form id="weather-form" class="wx-search-form" role="search" autocomplete="off">
+          <label class="wx-sr-only" for="weather-city">Search city or location</label>
+          <div class="wx-search-field">
+            <svg class="wx-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+            <input id="weather-city" type="search" maxlength="100" placeholder="Search any city worldwide…" aria-autocomplete="list" aria-controls="weather-results" aria-expanded="false">
+            <button type="submit" class="wx-search-submit">Search</button>
           </div>
-          <label for="weather-radar-time">Radar snapshot
-            <select id="weather-radar-time">
-              <option value="0">Latest available</option>
-              <option value="15">15 minutes ago</option>
-              <option value="30">30 minutes ago</option>
-              <option value="45">45 minutes ago</option>
-            </select>
+          <ul id="weather-results" class="wx-autocomplete" role="listbox" aria-label="Matching cities" hidden></ul>
+        </form>
+
+        <button type="button" id="weather-location" class="wx-btn wx-btn-secondary" title="Use your device GPS location">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
+            <circle cx="12" cy="12" r="8" stroke-opacity="0.45"></circle>
+          </svg>
+          <span>Locate me</span>
+        </button>
+
+        <div class="wx-unit-switch" role="radiogroup" aria-label="Temperature and wind units">
+          <label>
+            <input type="radio" name="weather-unit" value="f" checked>
+            <span>°F</span>
+          </label>
+          <label>
+            <input type="radio" name="weather-unit" value="c">
+            <span>°C</span>
           </label>
         </div>
-        <div id="weather-radar-map" aria-label="Interactive precipitation radar map"></div>
-        <p id="weather-radar-status" role="status"></p>
-        <p class="weather-radar-note">Radar shows recent precipitation. Select a city above or below to center the map.</p>
+      </div>
+
+      <div class="wx-quick-strip" aria-label="Quick and saved cities">
+        <ul id="weather-popular" class="wx-city-chips"></ul>
+      </div>
+
+      <p id="weather-status" class="wx-status-banner" role="status" aria-live="polite"></p>
+    </header>
+
+    <section class="wx-stage" aria-label="Live weather overview and interactive map">
+      <section class="wx-map-stage" aria-labelledby="weather-radar-title">
+        <div class="wx-map-header">
+          <div class="wx-map-heading-meta">
+            <h2 id="weather-radar-title">Live Radar &amp; Wind Map</h2>
+            <p id="weather-radar-location">Click anywhere on the map to inspect local weather</p>
+          </div>
+          <div class="wx-layer-toggles" role="group" aria-label="Map overlays">
+            <button type="button" id="wx-toggle-radar" class="wx-layer-btn" aria-pressed="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2.75s-5.75 6.4-5.75 10.5a5.75 5.75 0 0 0 11.5 0C17.75 9.15 12 2.75 12 2.75Z"></path>
+              </svg>
+              <span>Radar</span>
+            </button>
+            <button type="button" id="wx-toggle-wind" class="wx-layer-btn" aria-pressed="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 8h11a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h8a2 2 0 1 1-2 2"></path>
+              </svg>
+              <span>Wind Flow</span>
+            </button>
+            <button type="button" id="wx-toggle-pins" class="wx-layer-btn" aria-pressed="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 21s6-5.3 6-11a6 6 0 1 0-12 0c0 5.7 6 11 6 11Z"></path>
+                <circle cx="12" cy="10" r="2"></circle>
+              </svg>
+              <span>Cities</span>
+            </button>
+            <button type="button" id="wx-map-fullscreen" class="wx-layer-btn wx-icon-only" aria-pressed="false" aria-label="Toggle fullscreen radar map" title="Expand map">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="wx-map-viewport" id="wx-map-viewport">
+          <div id="weather-radar-map" aria-label="Interactive global precipitation radar and wind map"></div>
+          <canvas id="wx-wind-canvas" class="wx-wind-canvas" aria-hidden="true"></canvas>
+
+          <div class="wx-radar-legend" aria-label="Precipitation intensity scale">
+            <span>Light</span>
+            <span class="wx-legend-bar" aria-hidden="true"></span>
+            <span>Heavy</span>
+          </div>
+
+          <div class="wx-radar-dock" role="region" aria-label="Radar playback controls">
+            <button type="button" id="wx-radar-play" class="wx-play-btn" aria-label="Play radar animation" aria-pressed="false">
+              <svg class="wx-icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M7.5 5.6v12.8a.9.9 0 0 0 1.38.76l10.2-6.4a.9.9 0 0 0 0-1.52l-10.2-6.4A.9.9 0 0 0 7.5 5.6Z"></path>
+              </svg>
+              <svg class="wx-icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden>
+                <rect x="6" y="5" width="4.2" height="14" rx="1"></rect>
+                <rect x="13.8" y="5" width="4.2" height="14" rx="1"></rect>
+              </svg>
+            </button>
+
+            <div class="wx-scrubber-wrap">
+              <div class="wx-scrubber-meta">
+                <span id="wx-radar-timestamp" class="wx-radar-timestamp">Loading radar…</span>
+                <span id="wx-radar-badge" class="wx-radar-badge" hidden>Live</span>
+              </div>
+              <input id="wx-radar-slider" type="range" min="0" max="0" value="0" step="1" aria-label="Radar timeline frame">
+            </div>
+
+            <div class="wx-dock-extras">
+              <button type="button" id="wx-radar-speed" class="wx-dock-chip" aria-label="Toggle radar playback speed" title="Playback speed">1x</button>
+              <label class="wx-opacity-control" title="Radar overlay opacity">
+                <span>Opacity</span>
+                <input id="wx-radar-opacity" type="range" min="25" max="100" value="72" step="1" aria-label="Radar layer opacity">
+              </label>
+            </div>
+          </div>
+        </div>
+        <p id="weather-radar-status" class="wx-radar-status" role="status"></p>
       </section>
-      <section class="weather-popular" aria-labelledby="weather-popular-title">
-        <h2 id="weather-popular-title">Popular cities</h2>
-        <ul id="weather-popular"></ul>
+
+      <section id="weather-panel" class="wx-now-panel" aria-labelledby="weather-place">
+        <canvas id="wx-sky-canvas" class="wx-sky-canvas" aria-hidden="true"></canvas>
+        <div class="wx-now-content">
+          <div class="wx-now-top">
+            <div class="wx-place-wrap">
+              <h2 id="weather-place" tabindex="-1">Loading location…</h2>
+              <p id="wx-place-coords" class="wx-place-coords"></p>
+            </div>
+            <button type="button" id="wx-fav-toggle" class="wx-fav-btn" aria-pressed="false" aria-label="Pin city to quick bar" title="Save city">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12 3.2 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.1 6.6 20l1-6.1-4.4-4.3 6.1-.9L12 3.2Z"></path>
+              </svg>
+            </button>
+          </div>
+
+          <div class="wx-hero-readout">
+            <div id="wx-hero-icon" class="wx-hero-icon" aria-hidden="true"></div>
+            <div class="wx-hero-numbers">
+              <p id="weather-temp" class="wx-temp-main">--</p>
+              <p id="weather-conditions" class="wx-condition-text">Fetching live telemetry…</p>
+            </div>
+          </div>
+
+          <div class="wx-hero-pills">
+            <span id="wx-feels-like">Feels like --</span>
+            <span class="wx-dot" aria-hidden="true">·</span>
+            <span id="wx-high-low">H -- / L --</span>
+          </div>
+
+          <p id="wx-summary-line" class="wx-summary-line"></p>
+
+          <dl class="wx-quick-metrics">
+            <div>
+              <dt>Wind</dt>
+              <dd id="weather-wind">--</dd>
+            </div>
+            <div>
+              <dt>Humidity</dt>
+              <dd id="weather-humidity">--</dd>
+            </div>
+            <div>
+              <dt>Rain Chance</dt>
+              <dd id="weather-rain">--</dd>
+            </div>
+            <div>
+              <dt>UV Index</dt>
+              <dd id="wx-uv-quick">--</dd>
+            </div>
+          </dl>
+
+          <p id="weather-time" class="wx-updated-note"></p>
+        </div>
       </section>
-      <p class="weather-credit">Forecast by <a href="https://www.met.no/en">MET Norway</a>. City search by <a href="https://photon.komoot.io/">Photon</a> and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
     </section>
+
+    <section class="wx-section wx-meteogram-section" aria-labelledby="wx-chart-title">
+      <div class="wx-section-head">
+        <div>
+          <h2 id="wx-chart-title">48-Hour Interactive Forecast</h2>
+          <p id="wx-chart-readout" class="wx-chart-readout">Hover or drag across the timeline to inspect any hour.</p>
+        </div>
+        <div class="wx-metric-tabs" role="tablist" aria-label="Hourly chart metric">
+          <button type="button" role="tab" data-metric="temperature" aria-selected="true">Temperature</button>
+          <button type="button" role="tab" data-metric="rain" aria-selected="false">Precipitation</button>
+          <button type="button" role="tab" data-metric="wind" aria-selected="false">Wind</button>
+          <button type="button" role="tab" data-metric="humidity" aria-selected="false">Humidity</button>
+          <button type="button" role="tab" data-metric="uv" aria-selected="false">UV Index</button>
+        </div>
+      </div>
+
+      <div class="wx-chart-frame" id="wx-chart-frame" tabindex="0" role="application" aria-label="Interactive 48-hour forecast chart. Use left and right arrow keys or pointer drag to inspect hours.">
+        <svg id="wx-chart-svg" viewBox="0 0 960 250" role="img" aria-label="48-hour forecast curve"></svg>
+        <div id="wx-chart-tooltip" class="wx-chart-tooltip" hidden></div>
+      </div>
+
+      <ul id="weather-hours" class="wx-hour-strip" aria-label="Hourly forecast highlights"></ul>
+    </section>
+
+    <section class="wx-section wx-telemetry-section" aria-labelledby="wx-telemetry-title">
+      <div class="wx-section-head">
+        <h2 id="wx-telemetry-title">Atmospheric Conditions</h2>
+      </div>
+
+      <div class="wx-instruments-layout">
+        <div class="wx-instrument wx-compass-instrument">
+          <div class="wx-instrument-head">
+            <h3>Wind &amp; Direction</h3>
+            <span id="wx-wind-cardinal" class="wx-instrument-badge">--</span>
+          </div>
+          <div class="wx-compass-body">
+            <svg class="wx-compass-svg" viewBox="0 0 120 120" aria-hidden="true">
+              <circle cx="60" cy="60" r="50" class="wx-compass-ring"></circle>
+              <circle cx="60" cy="60" r="38" class="wx-compass-inner"></circle>
+              <text x="60" y="21" text-anchor="middle" class="wx-compass-dir">N</text>
+              <text x="100" y="64" text-anchor="middle" class="wx-compass-dir">E</text>
+              <text x="60" y="106" text-anchor="middle" class="wx-compass-dir">S</text>
+              <text x="20" y="64" text-anchor="middle" class="wx-compass-dir">W</text>
+              <g id="wx-compass-needle" class="wx-compass-needle" transform="rotate(0 60 60)">
+                <polygon points="60,24 65,60 60,54 55,60" class="wx-needle-tip"></polygon>
+                <polygon points="60,96 64,60 60,66 56,60" class="wx-needle-tail"></polygon>
+                <circle cx="60" cy="60" r="4" class="wx-needle-hub"></circle>
+              </g>
+            </svg>
+            <div class="wx-compass-stats">
+              <p id="wx-wind-speed-big" class="wx-instrument-value">--</p>
+              <p id="wx-wind-gusts" class="wx-instrument-sub">Gusts --</p>
+              <p id="wx-wind-desc" class="wx-instrument-note"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="wx-instrument wx-solar-instrument">
+          <div class="wx-instrument-head">
+            <h3>Daylight &amp; Sun Path</h3>
+            <span id="wx-daylight-length" class="wx-instrument-badge">--</span>
+          </div>
+          <div class="wx-solar-body">
+            <svg class="wx-solar-svg" viewBox="0 0 240 104" aria-hidden="true">
+              <line x1="16" y1="84" x2="224" y2="84" class="wx-solar-horizon"></line>
+              <path d="M 24 84 A 96 68 0 0 1 216 84" fill="none" class="wx-solar-track"></path>
+              <path id="wx-solar-progress" d="M 24 84 A 96 68 0 0 1 216 84" fill="none" class="wx-solar-arc"></path>
+              <circle id="wx-solar-dot" cx="24" cy="84" r="6" class="wx-solar-dot"></circle>
+            </svg>
+            <div class="wx-solar-times">
+              <div>
+                <span>Sunrise</span>
+                <strong id="wx-sunrise-val">--</strong>
+              </div>
+              <div>
+                <span>Sunset</span>
+                <strong id="wx-sunset-val">--</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <dl class="wx-metrics-ledger" aria-label="Additional atmospheric metrics">
+          <div class="wx-ledger-row">
+            <dt>Air Quality (US AQI)</dt>
+            <dd>
+              <strong id="wx-aqi-val">--</strong>
+              <span id="wx-aqi-label" class="wx-ledger-sub"></span>
+              <div class="wx-meter"><span id="wx-aqi-bar"></span></div>
+            </dd>
+          </div>
+          <div class="wx-ledger-row">
+            <dt>UV Index</dt>
+            <dd>
+              <strong id="wx-uv-val">--</strong>
+              <span id="wx-uv-label" class="wx-ledger-sub"></span>
+              <div class="wx-meter"><span id="wx-uv-bar"></span></div>
+            </dd>
+          </div>
+          <div class="wx-ledger-row">
+            <dt>Barometric Pressure</dt>
+            <dd>
+              <strong id="wx-pressure-val">--</strong>
+              <span id="wx-pressure-label" class="wx-ledger-sub"></span>
+            </dd>
+          </div>
+          <div class="wx-ledger-row">
+            <dt>Dew Point</dt>
+            <dd>
+              <strong id="wx-dewpoint-val">--</strong>
+              <span id="wx-dewpoint-label" class="wx-ledger-sub"></span>
+            </dd>
+          </div>
+          <div class="wx-ledger-row">
+            <dt>Visibility</dt>
+            <dd>
+              <strong id="wx-visibility-val">--</strong>
+              <span id="wx-visibility-label" class="wx-ledger-sub"></span>
+            </dd>
+          </div>
+          <div class="wx-ledger-row">
+            <dt>Cloud Cover</dt>
+            <dd>
+              <strong id="wx-clouds-val">--</strong>
+              <span id="wx-clouds-label" class="wx-ledger-sub"></span>
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="wx-section wx-daily-section" aria-labelledby="wx-daily-title">
+      <div class="wx-section-head">
+        <div>
+          <h2 id="wx-daily-title">7-Day Outlook</h2>
+          <p class="wx-section-sub">Select any day to inspect precipitation, peak wind, UV, and daylight details.</p>
+        </div>
+      </div>
+      <ul id="wx-daily-list" class="wx-daily-list" aria-label="7-day weather forecast"></ul>
+    </section>
+
+    <p class="weather-credit">
+      Forecast &amp; air quality by <a href="https://open-meteo.com/">Open-Meteo</a> (fallback <a href="https://www.met.no/en">MET Norway</a>).
+      Global radar by <a href="https://www.rainviewer.com/">RainViewer</a>.
+      Map by <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
+      Search by <a href="https://photon.komoot.io/">Photon</a>.
+    </p>
   </main>
+
   <footer class="pm-footer">
     <a class="pm-brand" href="/"><img src="/assets/plasmax-mark.svg" alt=""> PlasmaX</a>
     <nav aria-label="Footer navigation"><a href="/">Home</a><a href="/exchange/">Exchange</a><a href="/market/">Markets</a></nav>
