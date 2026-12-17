@@ -42,6 +42,10 @@
       "destination": "/api/blog-image"
     },
     {
+      "source": "/api/admin/site-ads",
+      "destination": "/api/site-ads"
+    },
+    {
       "source": "/api/admin/:route",
       "destination": "/api/admin-api?route=:route"
     },
