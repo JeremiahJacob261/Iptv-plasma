@@ -41,7 +41,7 @@
   const mobile = matchMedia('(max-width: 700px)');
   function activateFrame(frame) {
     const loadUnit = () => {
-      const id = mobile.matches ? '2463138' : '2463134';
+      const id = mobile.matches ? '2466167' : '2466166';
       if (frame.getAttribute('data-aa') === id) return;
       frame.setAttribute('data-aa', id);
       frame.src = 'https://acceptable.a-ads.com/' + id + '/?size=Adaptive';
@@ -61,6 +61,8 @@
     frame.title = 'Advertisement';
     frame.loading = 'lazy';
     frame.style.border = '0';
+    frame.style.padding = '0';
+    frame.style.overflow = 'hidden';
     activateFrame(frame);
     ad.append(label, frame);
     return ad;
