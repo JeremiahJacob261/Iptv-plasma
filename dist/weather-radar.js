@@ -3,14 +3,6 @@
   const viewportEl = document.getElementById('wx-map-viewport');
   const statusEl = document.getElementById('weather-radar-status');
   const locationLabel = document.getElementById('weather-radar-location');
-  const playBtn = document.getElementById('wx-radar-play');
-  const playIcon = playBtn?.querySelector('.wx-icon-play');
-  const pauseIcon = playBtn?.querySelector('.wx-icon-pause');
-  const slider = document.getElementById('wx-radar-slider');
-  const timestampEl = document.getElementById('wx-radar-timestamp');
-  const badgeEl = document.getElementById('wx-radar-badge');
-  const speedBtn = document.getElementById('wx-radar-speed');
-  const opacitySlider = document.getElementById('wx-radar-opacity');
   const toggleRadarBtn = document.getElementById('wx-toggle-radar');
   const toggleWindBtn = document.getElementById('wx-toggle-wind');
   const togglePinsBtn = document.getElementById('wx-toggle-pins');
@@ -19,8 +11,6 @@
 
   if (!mapEl || !window.L) {
     if (statusEl) statusEl.textContent = 'Interactive map could not load. Forecast charts and 7-day data remain available below.';
-    if (playBtn) playBtn.disabled = true;
-    if (slider) slider.disabled = true;
     return;
   }
 
@@ -35,7 +25,6 @@
     document.documentElement.classList.add('wx-low-power');
   }
 
-  // Tuned Leaflet instance for low-end mobile & desktop GPUs
   const map = L.map(mapEl, {
     scrollWheelZoom: false,
     preferCanvas: true,
@@ -49,7 +38,6 @@
   }).setView([36, -42], 3);
   map.attributionControl.setPrefix(false);
 
-  // OpenStreetMap tiles styled into dark purple via lightweight 2-op CSS class
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 18,
     updateWhenIdle: true,
@@ -59,28 +47,18 @@
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
   }).addTo(map);
 
-  // State
-  let radarFrames = [];
-  let radarLayers = [];
-  let radarHost = '';
-  let radarMode = 'rainviewer';
-  let activeFrame = 0;
+  let radarLayer = null;
   let radarEnabled = true;
-  // Wind flow defaults OFF on low-end/mobile devices (1-tap toggle anytime)
   let windEnabled = !isLowPower;
   let pinsEnabled = true;
-  let playing = false;
-  let fastSpeed = false;
-  let playTimer = null;
   let mapInView = true;
   let mapInteracting = false;
-  let radarOpacity = Number(opacitySlider?.value || 72) / 100;
+  const radarOpacity = 0.72;
 
   let activeMarker = null;
   const cityPinsLayer = L.layerGroup().addTo(map);
   let lastPinsKey = '';
 
-  // Wind flow canvas state (1x resolution, batched single-path rendering, 24fps cap)
   let windState = { speed: 5.5, dirDeg: 245 };
   let windParticles = [];
   let windRaf = null;
@@ -92,192 +70,52 @@
   if (toggleWindBtn) toggleWindBtn.setAttribute('aria-pressed', String(windEnabled));
   if (windCanvas) windCanvas.hidden = !windEnabled;
 
-  function formatFrameTime(unixSeconds) {
-    return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(unixSeconds * 1000));
-  }
-
-  function updatePlayIcons() {
-    if (!playBtn) return;
-    playBtn.setAttribute('aria-pressed', String(playing));
-    playBtn.setAttribute('aria-label', playing ? 'Pause radar animation' : 'Play radar animation');
-    if (playIcon) playIcon.hidden = playing;
-    if (pauseIcon) pauseIcon.hidden = !playing;
-  }
-
-  function clearRadarLayers() {
-    radarLayers.forEach(layer => {
-      if (layer && map.hasLayer(layer)) map.removeLayer(layer);
-    });
-    radarLayers = [];
-  }
-
-  function ensureLayer(index) {
-    if (radarLayers[index]) return radarLayers[index];
-    const frame = radarFrames[index];
-    if (!frame) return null;
+  async function loadLatestRadar() {
+    if (radarLayer && map.hasLayer(radarLayer)) {
+      map.removeLayer(radarLayer);
+      radarLayer = null;
+    }
 
     const commonOpts = {
-      opacity: 0,
+      opacity: radarEnabled ? radarOpacity : 0,
       zIndex: 20,
       updateWhenIdle: true,
       updateWhenZooming: false,
       keepBuffer: 0
     };
 
-    const layer = radarMode === 'rainviewer'
-      ? L.tileLayer(`${radarHost}${frame.path}/256/{z}/{x}/{y}/6/1_1.png`, {
+    try {
+      const response = await fetch('/api/weather?radar=1');
+      const data = await response.json();
+      if (data.provider === 'rainviewer' && Array.isArray(data.frames) && data.frames.length) {
+        const latest = [...data.frames].reverse().find(f => f.kind !== 'forecast') || data.frames[data.frames.length - 1];
+        radarLayer = L.tileLayer(`${data.host}${latest.path}/256/{z}/{x}/{y}/6/1_1.png`, {
           ...commonOpts,
           maxNativeZoom: 7,
           maxZoom: 11,
           attribution: '<a href="https://www.rainviewer.com/">RainViewer</a>'
-        })
-      : L.tileLayer.wms('https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi', {
-          ...commonOpts,
-          layers: frame.layer,
-          format: 'image/png',
-          transparent: true,
-          maxNativeZoom: 8,
-          attribution: '<a href="https://mesonet.agron.iastate.edu/ogc/">IEM NEXRAD</a>'
-        });
-
-    layer.addTo(map);
-    radarLayers[index] = layer;
-    return layer;
-  }
-
-  function showFrame(index, preloadNext = false) {
-    if (!radarFrames.length) return;
-    const clamped = ((index % radarFrames.length) + radarFrames.length) % radarFrames.length;
-    activeFrame = clamped;
-
-    if (slider) slider.value = String(clamped);
-    const frame = radarFrames[clamped];
-
-    if (timestampEl) timestampEl.textContent = frame.label || formatFrameTime(frame.time);
-    if (badgeEl) {
-      if (frame.kind === 'forecast') {
-        badgeEl.textContent = 'Forecast';
-        badgeEl.dataset.kind = 'forecast';
-        badgeEl.hidden = false;
-      } else if (clamped === radarFrames.length - 1 || (radarMode === 'rainviewer' && radarFrames[clamped + 1]?.kind === 'forecast')) {
-        badgeEl.textContent = 'Live';
-        badgeEl.dataset.kind = 'live';
-        badgeEl.hidden = false;
-      } else {
-        badgeEl.hidden = true;
-      }
-    }
-
-    if (!radarEnabled) {
-      radarLayers.forEach(l => l?.setOpacity(0));
-      return;
-    }
-
-    const currentLayer = ensureLayer(clamped);
-    for (let i = 0; i < radarLayers.length; i++) {
-      const layer = radarLayers[i];
-      if (layer) layer.setOpacity(i === clamped ? radarOpacity : 0);
-    }
-    if (currentLayer) currentLayer.setOpacity(radarOpacity);
-
-    // Only preload next frame when actively animating
-    if (preloadNext) {
-      ensureLayer((clamped + 1) % radarFrames.length);
-    }
-  }
-
-  function stopPlayback() {
-    playing = false;
-    if (playTimer) {
-      clearInterval(playTimer);
-      playTimer = null;
-    }
-    updatePlayIcons();
-  }
-
-  function startPlayback() {
-    if (!radarFrames.length || !radarEnabled) return;
-    stopPlayback();
-    playing = true;
-    updatePlayIcons();
-    const intervalMs = fastSpeed ? 450 : 800;
-    playTimer = setInterval(() => {
-      if (document.hidden || !mapInView || mapInteracting) return;
-      showFrame(activeFrame + 1, true);
-    }, intervalMs);
-  }
-
-  async function loadRadarTimeline() {
-    try {
-      const response = await fetch('/api/weather?radar=1');
-      const data = await response.json();
-      clearRadarLayers();
-
-      if (data.provider === 'rainviewer' && Array.isArray(data.frames) && data.frames.length) {
-        radarMode = 'rainviewer';
-        radarHost = data.host;
-        radarFrames = data.frames;
+        }).addTo(map);
         if (statusEl) statusEl.textContent = '';
-      } else {
-        throw new Error('Fallback to NEXRAD');
+        return;
       }
+      throw new Error('Fallback to NEXRAD');
     } catch {
-      radarMode = 'nexrad';
-      const now = Math.floor(Date.now() / 1000);
-      radarFrames = [
-        { time: now - 2700, layer: 'nexrad-n0q-900913-m45m', label: '45 min ago', kind: 'past' },
-        { time: now - 1800, layer: 'nexrad-n0q-900913-m30m', label: '30 min ago', kind: 'past' },
-        { time: now - 900, layer: 'nexrad-n0q-900913-m15m', label: '15 min ago', kind: 'past' },
-        { time: now, layer: 'nexrad-n0q-900913', label: 'Latest U.S. radar', kind: 'live' }
-      ];
+      radarLayer = L.tileLayer.wms('https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi', {
+        ...commonOpts,
+        layers: 'nexrad-n0q-900913',
+        format: 'image/png',
+        transparent: true,
+        maxNativeZoom: 8,
+        attribution: '<a href="https://mesonet.agron.iastate.edu/ogc/">IEM NEXRAD</a>'
+      }).addTo(map);
       if (statusEl) statusEl.textContent = 'Using U.S. NEXRAD fallback radar while global radar reconnects.';
     }
-
-    if (slider) {
-      slider.min = '0';
-      slider.max = String(Math.max(0, radarFrames.length - 1));
-    }
-
-    // Show single latest live radar frame on load (no background tile storm; press Play to animate)
-    const lastPastIdx = radarFrames.reduce((acc, f, idx) => (f.kind !== 'forecast' ? idx : acc), 0);
-    showFrame(lastPastIdx, false);
-    updatePlayIcons();
   }
-
-  // Controls
-  playBtn?.addEventListener('click', () => {
-    if (playing) stopPlayback();
-    else startPlayback();
-  });
-
-  slider?.addEventListener('input', () => {
-    stopPlayback();
-    showFrame(Number(slider.value), false);
-  });
-
-  speedBtn?.addEventListener('click', () => {
-    fastSpeed = !fastSpeed;
-    speedBtn.textContent = fastSpeed ? '2x' : '1x';
-    speedBtn.setAttribute('aria-pressed', String(fastSpeed));
-    if (playing) startPlayback();
-  });
-
-  opacitySlider?.addEventListener('input', () => {
-    radarOpacity = Number(opacitySlider.value) / 100;
-    if (radarEnabled && radarLayers[activeFrame]) {
-      radarLayers[activeFrame].setOpacity(radarOpacity);
-    }
-  });
 
   toggleRadarBtn?.addEventListener('click', () => {
     radarEnabled = !radarEnabled;
     toggleRadarBtn.setAttribute('aria-pressed', String(radarEnabled));
-    if (!radarEnabled) {
-      stopPlayback();
-      radarLayers.forEach(l => l?.setOpacity(0));
-    } else {
-      showFrame(activeFrame, false);
-    }
+    if (radarLayer) radarLayer.setOpacity(radarEnabled ? radarOpacity : 0);
   });
 
   toggleWindBtn?.addEventListener('click', () => {
@@ -295,7 +133,6 @@
     else map.removeLayer(cityPinsLayer);
   });
 
-  // Fullscreen map expand (also unlocks wheel zoom while fullscreen)
   function syncFullscreenUi() {
     const isFs = Boolean(document.fullscreenElement === viewportEl) || viewportEl?.classList.contains('wx-is-expanded');
     fullscreenBtn?.setAttribute('aria-pressed', String(isFs));
@@ -325,7 +162,6 @@
   });
   document.addEventListener('fullscreenchange', syncFullscreenUi);
 
-  // Active location marker
   function setFocusMarker(lat, lon, name, animate = true) {
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
     const pos = [Math.max(-84, Math.min(84, lat)), lon];
@@ -367,7 +203,6 @@
     setFocusMarker(lat, lon, name, !skipFly);
   });
 
-  // Render clickable live temperature pins only when data actually changes
   document.addEventListener('weather:cities-sync', ({ detail }) => {
     if (!Array.isArray(detail)) return;
     const key = detail.map(c => `${c.city}:${c.tempText}`).join('|');
@@ -394,7 +229,6 @@
     });
   });
 
-  // Lightweight 1x-res, 24fps, single-draw-call Wind Flow Canvas (zero destination-in compositing)
   function resizeWindCanvas() {
     if (!windCanvas || !viewportEl) return;
     windW = Math.max(1, viewportEl.clientWidth);
@@ -433,7 +267,7 @@
       }
       windRaf = requestAnimationFrame(tick);
       if (document.hidden || !mapInView || mapInteracting) return;
-      if (now - lastWindTick < 42) return; // ~24fps cap for low CPU/GPU overhead
+      if (now - lastWindTick < 42) return;
       lastWindTick = now;
 
       windCtx.clearRect(0, 0, windW, windH);
@@ -474,7 +308,6 @@
     windRaf = requestAnimationFrame(tick);
   }
 
-  // Pause wind during map drag/zoom so pan stays 60fps
   map.on('movestart zoomstart', () => {
     mapInteracting = true;
     if (windCtx && windCanvas) windCtx.clearRect(0, 0, windCanvas.width, windCanvas.height);
@@ -483,7 +316,6 @@
     mapInteracting = false;
   });
 
-  // Pause radar playback & wind canvas automatically whenever map scrolls out of viewport
   if ('IntersectionObserver' in window && viewportEl) {
     new IntersectionObserver(entries => {
       mapInView = entries.some(e => e.isIntersecting);
@@ -501,18 +333,14 @@
 
   if (reducedMotion.addEventListener) {
     reducedMotion.addEventListener('change', () => {
-      if (reducedMotion.matches) {
-        stopPlayback();
-        stopWindLoop();
-      } else if (windEnabled) {
-        startWindLoop();
-      }
+      if (reducedMotion.matches) stopWindLoop();
+      else if (windEnabled) startWindLoop();
     });
   }
 
-  loadRadarTimeline();
+  loadLatestRadar();
   if (windEnabled) startWindLoop();
   setInterval(() => {
-    if (!document.hidden && mapInView) loadRadarTimeline();
+    if (!document.hidden && mapInView) loadLatestRadar();
   }, 300000);
 })();

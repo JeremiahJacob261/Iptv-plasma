@@ -110,34 +110,6 @@
             <span class="wx-legend-bar" aria-hidden="true"></span>
             <span>Heavy</span>
           </div>
-
-          <div class="wx-radar-dock" role="region" aria-label="Radar playback controls">
-            <button type="button" id="wx-radar-play" class="wx-play-btn" aria-label="Play radar animation" aria-pressed="false">
-              <svg class="wx-icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M7.5 5.6v12.8a.9.9 0 0 0 1.38.76l10.2-6.4a.9.9 0 0 0 0-1.52l-10.2-6.4A.9.9 0 0 0 7.5 5.6Z"></path>
-              </svg>
-              <svg class="wx-icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden>
-                <rect x="6" y="5" width="4.2" height="14" rx="1"></rect>
-                <rect x="13.8" y="5" width="4.2" height="14" rx="1"></rect>
-              </svg>
-            </button>
-
-            <div class="wx-scrubber-wrap">
-              <div class="wx-scrubber-meta">
-                <span id="wx-radar-timestamp" class="wx-radar-timestamp">Loading radar…</span>
-                <span id="wx-radar-badge" class="wx-radar-badge" hidden>Live</span>
-              </div>
-              <input id="wx-radar-slider" type="range" min="0" max="0" value="0" step="1" aria-label="Radar timeline frame">
-            </div>
-
-            <div class="wx-dock-extras">
-              <button type="button" id="wx-radar-speed" class="wx-dock-chip" aria-label="Toggle radar playback speed" title="Playback speed">1x</button>
-              <label class="wx-opacity-control" title="Radar overlay opacity">
-                <span>Opacity</span>
-                <input id="wx-radar-opacity" type="range" min="25" max="100" value="72" step="1" aria-label="Radar layer opacity">
-              </label>
-            </div>
-          </div>
         </div>
         <p id="weather-radar-status" class="wx-radar-status" role="status"></p>
       </section>

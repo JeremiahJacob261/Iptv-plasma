@@ -553,7 +553,7 @@
   background: var(--wx-raised);
 }
 
-/* Radar legend & playback dock */
+/* Radar legend */
 .wx-radar-legend {
   position: absolute;
   top: 12px;
@@ -576,119 +576,6 @@
   height: 7px;
   border-radius: 999px;
   background: linear-gradient(90deg, #56b4e9, #3bd694, #f5d24e, #f27b35, #d9387a);
-}
-
-.wx-radar-dock {
-  position: absolute;
-  inset: auto 10px 10px 10px;
-  z-index: 460;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--wx-line-strong);
-  border-radius: 10px;
-  background: rgba(25, 17, 32, 0.94);
-  box-shadow: 0 10px 26px rgba(8, 4, 14, 0.6);
-}
-
-.wx-play-btn {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: var(--wx-primary);
-  color: #fff;
-  cursor: pointer;
-  transition: background-color 160ms var(--wx-ease);
-}
-
-.wx-play-btn:hover {
-  background: var(--wx-primary-hover);
-}
-
-.wx-play-btn svg {
-  width: 18px;
-  height: 18px;
-}
-
-.wx-scrubber-wrap {
-  flex: 1 1 auto;
-  min-width: 120px;
-  display: grid;
-  gap: 4px;
-}
-
-.wx-scrubber-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.wx-radar-timestamp {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--wx-text);
-  font-variant-numeric: tabular-nums;
-}
-
-.wx-radar-badge {
-  padding: 1px 7px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 650;
-  background: rgba(156, 221, 169, 0.18);
-  color: var(--wx-good);
-}
-
-.wx-radar-badge[data-kind="forecast"] {
-  background: rgba(124, 196, 250, 0.2);
-  color: var(--wx-rain);
-}
-
-#wx-radar-slider,
-#wx-radar-opacity {
-  width: 100%;
-  margin: 0;
-  accent-color: var(--wx-accent);
-  cursor: pointer;
-}
-
-.wx-dock-extras {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.wx-dock-chip {
-  min-width: 38px;
-  min-height: 34px;
-  padding: 0 8px;
-  border: 1px solid var(--wx-line);
-  border-radius: 7px;
-  background: var(--wx-surface);
-  color: var(--wx-text);
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-
-.wx-dock-chip:hover {
-  border-color: var(--wx-accent);
-}
-
-.wx-opacity-control {
-  display: grid;
-  gap: 2px;
-  width: 78px;
-  color: var(--wx-muted);
-  font-size: 11px;
 }
 
 .wx-radar-status {
@@ -1476,18 +1363,6 @@
   }
   .wx-search-form {
     grid-column: 1 / -1;
-  }
-  .wx-radar-dock {
-    flex-wrap: wrap;
-    gap: 8px 10px;
-  }
-  .wx-dock-extras {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .wx-opacity-control {
-    flex: 1;
-    max-width: 160px;
   }
   .wx-instruments-layout {
     grid-template-columns: 1fr;
