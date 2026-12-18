@@ -25,19 +25,36 @@
   }
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const isLowPower = reducedMotion.matches
+    || Boolean(navigator.connection?.saveData)
+    || (Number.isFinite(navigator.hardwareConcurrency) && navigator.hardwareConcurrency <= 4)
+    || (Number.isFinite(navigator.deviceMemory) && navigator.deviceMemory <= 4)
+    || window.innerWidth < 760;
 
+  if (isLowPower) {
+    document.documentElement.classList.add('wx-low-power');
+  }
+
+  // Tuned Leaflet instance for low-end mobile & desktop GPUs
   const map = L.map(mapEl, {
-    scrollWheelZoom: true,
+    scrollWheelZoom: false,
+    preferCanvas: true,
+    zoomAnimation: !isLowPower,
+    fadeAnimation: false,
+    markerZoomAnimation: !isLowPower,
     minZoom: 2,
-    maxZoom: 12,
+    maxZoom: 11,
     worldCopyJump: true,
     attributionControl: true
   }).setView([36, -42], 3);
   map.attributionControl.setPrefix(false);
 
-  // OpenStreetMap tiles styled into dark purple via CSS class (zero API keys, zero watermarks)
+  // OpenStreetMap tiles styled into dark purple via lightweight 2-op CSS class
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
+    maxZoom: 18,
+    updateWhenIdle: true,
+    updateWhenZooming: false,
+    keepBuffer: 1,
     className: 'wx-basemap-tiles',
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
   }).addTo(map);
@@ -49,28 +66,34 @@
   let radarMode = 'rainviewer';
   let activeFrame = 0;
   let radarEnabled = true;
-  let windEnabled = true;
+  // Wind flow defaults OFF on low-end/mobile devices (1-tap toggle anytime)
+  let windEnabled = !isLowPower;
   let pinsEnabled = true;
   let playing = false;
   let fastSpeed = false;
   let playTimer = null;
+  let mapInView = true;
+  let mapInteracting = false;
   let radarOpacity = Number(opacitySlider?.value || 72) / 100;
 
   let activeMarker = null;
   const cityPinsLayer = L.layerGroup().addTo(map);
+  let lastPinsKey = '';
 
-  // Wind simulation state (driven by live wind speed m/s & meteorological direction deg)
+  // Wind flow canvas state (1x resolution, batched single-path rendering, 24fps cap)
   let windState = { speed: 5.5, dirDeg: 245 };
   let windParticles = [];
   let windRaf = null;
-  let windCtx = windCanvas ? windCanvas.getContext('2d') : null;
+  let lastWindTick = 0;
+  let windW = 0;
+  let windH = 0;
+  const windCtx = windCanvas ? windCanvas.getContext('2d', { alpha: true }) : null;
+
+  if (toggleWindBtn) toggleWindBtn.setAttribute('aria-pressed', String(windEnabled));
+  if (windCanvas) windCanvas.hidden = !windEnabled;
 
   function formatFrameTime(unixSeconds) {
-    const d = new Date(unixSeconds * 1000);
-    return new Intl.DateTimeFormat(undefined, {
-      hour: 'numeric',
-      minute: '2-digit'
-    }).format(d);
+    return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(unixSeconds * 1000));
   }
 
   function updatePlayIcons() {
@@ -93,33 +116,36 @@
     const frame = radarFrames[index];
     if (!frame) return null;
 
-    let layer;
-    if (radarMode === 'rainviewer') {
-      // RainViewer color scheme 6 (NEXRAD-inspired purple/blue/cyan/yellow/red), smooth=1, snow=1
-      layer = L.tileLayer(`${radarHost}${frame.path}/256/{z}/{x}/{y}/6/1_1.png`, {
-        opacity: 0,
-        zIndex: 20,
-        maxNativeZoom: 7,
-        maxZoom: 12,
-        attribution: '<a href="https://www.rainviewer.com/">RainViewer</a>'
-      });
-    } else {
-      layer = L.tileLayer.wms('https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi', {
-        layers: frame.layer,
-        format: 'image/png',
-        transparent: true,
-        opacity: 0,
-        zIndex: 20,
-        maxNativeZoom: 8,
-        attribution: '<a href="https://mesonet.agron.iastate.edu/ogc/">IEM NEXRAD</a>'
-      });
-    }
+    const commonOpts = {
+      opacity: 0,
+      zIndex: 20,
+      updateWhenIdle: true,
+      updateWhenZooming: false,
+      keepBuffer: 0
+    };
+
+    const layer = radarMode === 'rainviewer'
+      ? L.tileLayer(`${radarHost}${frame.path}/256/{z}/{x}/{y}/6/1_1.png`, {
+          ...commonOpts,
+          maxNativeZoom: 7,
+          maxZoom: 11,
+          attribution: '<a href="https://www.rainviewer.com/">RainViewer</a>'
+        })
+      : L.tileLayer.wms('https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi', {
+          ...commonOpts,
+          layers: frame.layer,
+          format: 'image/png',
+          transparent: true,
+          maxNativeZoom: 8,
+          attribution: '<a href="https://mesonet.agron.iastate.edu/ogc/">IEM NEXRAD</a>'
+        });
+
     layer.addTo(map);
     radarLayers[index] = layer;
     return layer;
   }
 
-  function showFrame(index) {
+  function showFrame(index, preloadNext = false) {
     if (!radarFrames.length) return;
     const clamped = ((index % radarFrames.length) + radarFrames.length) % radarFrames.length;
     activeFrame = clamped;
@@ -127,9 +153,7 @@
     if (slider) slider.value = String(clamped);
     const frame = radarFrames[clamped];
 
-    if (timestampEl) {
-      timestampEl.textContent = frame.label || formatFrameTime(frame.time);
-    }
+    if (timestampEl) timestampEl.textContent = frame.label || formatFrameTime(frame.time);
     if (badgeEl) {
       if (frame.kind === 'forecast') {
         badgeEl.textContent = 'Forecast';
@@ -150,15 +174,16 @@
     }
 
     const currentLayer = ensureLayer(clamped);
-    radarLayers.forEach((layer, idx) => {
-      if (!layer) return;
-      layer.setOpacity(idx === clamped ? radarOpacity : 0);
-    });
+    for (let i = 0; i < radarLayers.length; i++) {
+      const layer = radarLayers[i];
+      if (layer) layer.setOpacity(i === clamped ? radarOpacity : 0);
+    }
     if (currentLayer) currentLayer.setOpacity(radarOpacity);
 
-    // Preload next frame gently for smooth looping
-    const nextIdx = (clamped + 1) % radarFrames.length;
-    ensureLayer(nextIdx);
+    // Only preload next frame when actively animating
+    if (preloadNext) {
+      ensureLayer((clamped + 1) % radarFrames.length);
+    }
   }
 
   function stopPlayback() {
@@ -175,10 +200,10 @@
     stopPlayback();
     playing = true;
     updatePlayIcons();
-    const intervalMs = fastSpeed ? 340 : 680;
+    const intervalMs = fastSpeed ? 450 : 800;
     playTimer = setInterval(() => {
-      if (document.hidden) return;
-      showFrame(activeFrame + 1);
+      if (document.hidden || !mapInView || mapInteracting) return;
+      showFrame(activeFrame + 1, true);
     }, intervalMs);
   }
 
@@ -213,17 +238,13 @@
       slider.max = String(Math.max(0, radarFrames.length - 1));
     }
 
-    // Start on the most recent live frame
+    // Show single latest live radar frame on load (no background tile storm; press Play to animate)
     const lastPastIdx = radarFrames.reduce((acc, f, idx) => (f.kind !== 'forecast' ? idx : acc), 0);
-    showFrame(lastPastIdx);
+    showFrame(lastPastIdx, false);
     updatePlayIcons();
-
-    if (!reducedMotion.matches && radarFrames.length > 1) {
-      startPlayback();
-    }
   }
 
-  // Controls wiring
+  // Controls
   playBtn?.addEventListener('click', () => {
     if (playing) stopPlayback();
     else startPlayback();
@@ -231,7 +252,7 @@
 
   slider?.addEventListener('input', () => {
     stopPlayback();
-    showFrame(Number(slider.value));
+    showFrame(Number(slider.value), false);
   });
 
   speedBtn?.addEventListener('click', () => {
@@ -255,7 +276,7 @@
       stopPlayback();
       radarLayers.forEach(l => l?.setOpacity(0));
     } else {
-      showFrame(activeFrame);
+      showFrame(activeFrame, false);
     }
   });
 
@@ -274,13 +295,15 @@
     else map.removeLayer(cityPinsLayer);
   });
 
-  // Fullscreen map expand
+  // Fullscreen map expand (also unlocks wheel zoom while fullscreen)
   function syncFullscreenUi() {
     const isFs = Boolean(document.fullscreenElement === viewportEl) || viewportEl?.classList.contains('wx-is-expanded');
     fullscreenBtn?.setAttribute('aria-pressed', String(isFs));
+    if (isFs) map.scrollWheelZoom.enable();
+    else map.scrollWheelZoom.disable();
     setTimeout(() => {
       map.invalidateSize();
-      resizeWindCanvas();
+      if (windEnabled) resizeWindCanvas();
     }, 120);
   }
 
@@ -302,8 +325,8 @@
   });
   document.addEventListener('fullscreenchange', syncFullscreenUi);
 
-  // Active location pulse marker
-  function setFocusMarker(lat, lon, name, fly = true) {
+  // Active location marker
+  function setFocusMarker(lat, lon, name, animate = true) {
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
     const pos = [Math.max(-84, Math.min(84, lat)), lon];
 
@@ -317,10 +340,11 @@
     if (activeMarker) activeMarker.setLatLng(pos);
     else activeMarker = L.marker(pos, { icon: pinIcon, zIndexOffset: 500, interactive: false }).addTo(map);
 
-    if (fly && !reducedMotion.matches) {
-      map.flyTo(pos, Math.max(map.getZoom(), 6), { duration: 0.75 });
+    const targetZoom = Math.max(map.getZoom(), 6);
+    if (animate && !isLowPower) {
+      map.setView(pos, targetZoom, { animate: true, duration: 0.45 });
     } else {
-      map.setView(pos, Math.max(map.getZoom(), 6), { animate: false });
+      map.setView(pos, targetZoom, { animate: false });
     }
 
     if (locationLabel && name) {
@@ -328,28 +352,28 @@
     }
   }
 
-  // Click anywhere on map to inspect weather there
   map.on('click', event => {
     const lat = Number(event.latlng.lat.toFixed(4));
     const lon = Number((((event.latlng.lng + 540) % 360) - 180).toFixed(4));
     setFocusMarker(lat, lon, 'Inspecting selected coordinates…', false);
-    document.dispatchEvent(new CustomEvent('weather:map-pick', {
-      detail: { lat, lon }
-    }));
+    document.dispatchEvent(new CustomEvent('weather:map-pick', { detail: { lat, lon } }));
   });
 
-  // Listen to location + wind updates from weather.js
   document.addEventListener('weather:location', ({ detail }) => {
     if (!detail) return;
     const { name, lat, lon, windSpeed, windDir, skipFly } = detail;
-    if (Number.isFinite(windSpeed)) windState.speed = Math.max(1.2, Math.min(30, windSpeed));
+    if (Number.isFinite(windSpeed)) windState.speed = Math.max(1.2, Math.min(28, windSpeed));
     if (Number.isFinite(windDir)) windState.dirDeg = windDir;
     setFocusMarker(lat, lon, name, !skipFly);
   });
 
-  // Render live temperature pins for quick cities
+  // Render clickable live temperature pins only when data actually changes
   document.addEventListener('weather:cities-sync', ({ detail }) => {
     if (!Array.isArray(detail)) return;
+    const key = detail.map(c => `${c.city}:${c.tempText}`).join('|');
+    if (key === lastPinsKey) return;
+    lastPinsKey = key;
+
     cityPinsLayer.clearLayers();
     detail.forEach(city => {
       if (!Number.isFinite(city.lat) || !Number.isFinite(city.lon)) return;
@@ -370,26 +394,19 @@
     });
   });
 
-  // Live animated wind flow streamlines on HTML5 Canvas
+  // Lightweight 1x-res, 24fps, single-draw-call Wind Flow Canvas (zero destination-in compositing)
   function resizeWindCanvas() {
     if (!windCanvas || !viewportEl) return;
-    const rect = viewportEl.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    windCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
-    windCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
-    windCanvas.style.width = rect.width + 'px';
-    windCanvas.style.height = rect.height + 'px';
-    if (windCtx) windCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    seedWindParticles(rect.width, rect.height);
-  }
-
-  function seedWindParticles(w, h) {
-    const count = Math.min(130, Math.max(55, Math.floor((w * h) / 4200)));
+    windW = Math.max(1, viewportEl.clientWidth);
+    windH = Math.max(1, viewportEl.clientHeight);
+    windCanvas.width = windW;
+    windCanvas.height = windH;
+    const count = Math.min(64, Math.max(28, Math.floor((windW * windH) / 7000)));
     windParticles = Array.from({ length: count }, () => ({
-      x: Math.random() * w,
-      y: Math.random() * h,
-      age: Math.floor(Math.random() * 70),
-      maxAge: 55 + Math.floor(Math.random() * 55)
+      x: Math.random() * windW,
+      y: Math.random() * windH,
+      age: Math.floor(Math.random() * 50),
+      maxAge: 42 + Math.floor(Math.random() * 34)
     }));
   }
 
@@ -407,71 +424,80 @@
     if (!windCtx || !windCanvas || !windEnabled || reducedMotion.matches) return;
     if (windRaf) return;
     resizeWindCanvas();
+    lastWindTick = 0;
 
-    const tick = () => {
+    const tick = now => {
       if (!windEnabled || reducedMotion.matches) {
         stopWindLoop();
         return;
       }
-      if (!document.hidden && viewportEl) {
-        const w = viewportEl.clientWidth;
-        const h = viewportEl.clientHeight;
-        // Fade previous frame gently for silky trails
-        windCtx.globalCompositeOperation = 'destination-in';
-        windCtx.fillStyle = 'rgba(0, 0, 0, 0.88)';
-        windCtx.fillRect(0, 0, w, h);
-        windCtx.globalCompositeOperation = 'source-over';
+      windRaf = requestAnimationFrame(tick);
+      if (document.hidden || !mapInView || mapInteracting) return;
+      if (now - lastWindTick < 42) return; // ~24fps cap for low CPU/GPU overhead
+      lastWindTick = now;
 
-        // Wind direction is meteorological "blowing FROM" degrees; flow goes +180°
-        const baseRad = ((windState.dirDeg + 180 - 90) * Math.PI) / 180;
-        const speedPx = 0.65 + Math.min(windState.speed, 22) * 0.14;
+      windCtx.clearRect(0, 0, windW, windH);
+      const baseRad = ((windState.dirDeg + 180 - 90) * Math.PI) / 180;
+      const speedPx = 1.1 + Math.min(windState.speed, 22) * 0.2;
+      const tailLen = 14 + Math.min(windState.speed, 20) * 0.85;
 
-        windCtx.lineWidth = 1.25;
-        windCtx.lineCap = 'round';
+      windCtx.lineWidth = 1.25;
+      windCtx.lineCap = 'round';
+      windCtx.strokeStyle = 'rgba(207, 176, 237, 0.36)';
+      windCtx.beginPath();
 
-        for (let i = 0; i < windParticles.length; i++) {
-          const p = windParticles[i];
-          const curl = Math.sin(p.x * 0.009 + p.y * 0.006) * 0.24;
-          const angle = baseRad + curl;
-          const nx = p.x + Math.cos(angle) * speedPx;
-          const ny = p.y + Math.sin(angle) * speedPx;
+      for (let i = 0; i < windParticles.length; i++) {
+        const p = windParticles[i];
+        const curl = Math.sin(p.x * 0.008 + p.y * 0.006) * 0.22;
+        const angle = baseRad + curl;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
 
-          const lifeRatio = Math.sin((p.age / p.maxAge) * Math.PI);
-          windCtx.strokeStyle = `rgba(207, 176, 237, ${(lifeRatio * 0.42).toFixed(3)})`;
-          windCtx.beginPath();
-          windCtx.moveTo(p.x, p.y);
-          windCtx.lineTo(nx, ny);
-          windCtx.stroke();
+        p.x += cos * speedPx;
+        p.y += sin * speedPx;
+        p.age++;
 
-          p.x = nx;
-          p.y = ny;
-          p.age++;
-
-          if (p.age >= p.maxAge || p.x < -10 || p.x > w + 10 || p.y < -10 || p.y > h + 10) {
-            p.x = Math.random() * w;
-            p.y = Math.random() * h;
-            p.age = 0;
-            p.maxAge = 55 + Math.floor(Math.random() * 55);
-          }
+        if (p.age >= p.maxAge || p.x < -20 || p.x > windW + 20 || p.y < -20 || p.y > windH + 20) {
+          p.x = Math.random() * windW;
+          p.y = Math.random() * windH;
+          p.age = 0;
+        } else {
+          const lifeScale = Math.sin((p.age / p.maxAge) * Math.PI);
+          const len = tailLen * lifeScale;
+          windCtx.moveTo(p.x - cos * len, p.y - sin * len);
+          windCtx.lineTo(p.x, p.y);
         }
       }
-      windRaf = requestAnimationFrame(tick);
+      windCtx.stroke();
     };
 
     windRaf = requestAnimationFrame(tick);
   }
 
-  // Clear trails during drag/zoom so wind lines stay crisp
+  // Pause wind during map drag/zoom so pan stays 60fps
   map.on('movestart zoomstart', () => {
-    if (windCtx && viewportEl) {
-      windCtx.clearRect(0, 0, viewportEl.clientWidth, viewportEl.clientHeight);
-    }
+    mapInteracting = true;
+    if (windCtx && windCanvas) windCtx.clearRect(0, 0, windCanvas.width, windCanvas.height);
+  });
+  map.on('moveend zoomend', () => {
+    mapInteracting = false;
   });
 
+  // Pause radar playback & wind canvas automatically whenever map scrolls out of viewport
+  if ('IntersectionObserver' in window && viewportEl) {
+    new IntersectionObserver(entries => {
+      mapInView = entries.some(e => e.isIntersecting);
+    }, { rootMargin: '80px' }).observe(viewportEl);
+  }
+
+  let resizeTimer = null;
   window.addEventListener('resize', () => {
-    map.invalidateSize();
-    resizeWindCanvas();
-  });
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      map.invalidateSize();
+      if (windEnabled) resizeWindCanvas();
+    }, 150);
+  }, { passive: true });
 
   if (reducedMotion.addEventListener) {
     reducedMotion.addEventListener('change', () => {
@@ -484,11 +510,9 @@
     });
   }
 
-  // Boot radar & wind flow
   loadRadarTimeline();
-  startWindLoop();
-  // Refresh radar frames every 5 minutes
+  if (windEnabled) startWindLoop();
   setInterval(() => {
-    if (!document.hidden) loadRadarTimeline();
+    if (!document.hidden && mapInView) loadRadarTimeline();
   }, 300000);
 })();

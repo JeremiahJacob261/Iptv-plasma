@@ -70,9 +70,9 @@
   const mark=document.createElement('span');mark.className='plasma-watermark';mark.setAttribute('aria-hidden','true');
   const image=document.createElement('img');image.src='/assets/plasmax-mark.svg';image.alt='';mark.append(image);frame.append(mark);
  }
- function scan(node){if(node.nodeType!==1)return;if(node.matches('video'))brandPlayer(node);node.querySelectorAll('video').forEach(brandPlayer);}
+ function scan(node){if(node.nodeType!==1)return;if(node.tagName==='VIDEO')brandPlayer(node);if(node.childElementCount)node.querySelectorAll('video').forEach(brandPlayer);}
  scan(document.body);
- new MutationObserver(records=>{for(const r of records)for(const node of r.addedNodes)scan(node);}).observe(document.body,{childList:true,subtree:true});
+ new MutationObserver(records=>{for(const r of records)for(const node of r.addedNodes)if(node.nodeType===1&&(node.tagName==='VIDEO'||node.childElementCount))scan(node);}).observe(document.body,{childList:true,subtree:true});
  // The homepage header is the shared public navigation, including exchange routes.
  function mountPublicNavigation(){
   if(/^\/admin(?:\/|$)/.test(location.pathname)||document.querySelector('#plasmax-admin'))return;
@@ -200,17 +200,33 @@
   });
  }
  updateNavigation();
- new MutationObserver(updateNavigation).observe(document.body,{childList:true,subtree:true});
+ let navRaf=0;
+ new MutationObserver(records=>{
+  for(const r of records){
+   for(const node of r.addedNodes){
+    if(node.nodeType===1&&(node.tagName==='NAV'||node.tagName==='HEADER'||(node.childElementCount&&node.querySelector('nav, [role="navigation"], .menu-item')))){
+     if(!navRaf)navRaf=requestAnimationFrame(()=>{navRaf=0;updateNavigation();});
+     return;
+    }
+   }
+  }
+ }).observe(document.body,{childList:true,subtree:true});
  // Count aggregate player visits and playback starts without changing the player.
  if(document.querySelector('#m3u-form')){const tracker=document.createElement('script');tracker.src='/iptv-analytics.js';tracker.defer=true;document.body.append(tracker);}
  // Mount the original exchange sections below the existing IPTV player.
+ let exchangeObserver=null;
  function mountExchangeSections(){
-  if(document.getElementById('plasmax-exchange-sections'))return;
+  if(document.getElementById('plasmax-exchange-sections')){exchangeObserver?.disconnect();return;}
   const player=document.querySelector('#watch-player');if(!player)return;
+  exchangeObserver?.disconnect();
   const section=document.createElement('section');section.id='plasmax-exchange-sections';section.setAttribute('aria-label','PlasmaX Exchange');(document.querySelector('.playlist-setup') || player).after(section);
   const load=()=>{const script=document.createElement('script');script.src='/exchange-sections.js';script.defer=true;document.body.append(script);};
   if(location.hash&&['#exchange'].includes(location.hash))load();
   else if('IntersectionObserver' in window){const io=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){io.disconnect();load();}},{rootMargin:'500px'});io.observe(section);}else load();
  }
- mountExchangeSections();new MutationObserver(mountExchangeSections).observe(document.body,{childList:true,subtree:true});
+ mountExchangeSections();
+ if(!document.getElementById('plasmax-exchange-sections')&&(document.querySelector('#m3u-form')||document.querySelector('.playlist-setup'))){
+  exchangeObserver=new MutationObserver(mountExchangeSections);
+  exchangeObserver.observe(document.body,{childList:true,subtree:true});
+ }
 })();

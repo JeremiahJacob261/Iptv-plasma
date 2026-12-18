@@ -364,6 +364,7 @@
   border-radius: 14px;
   background: var(--wx-surface);
   padding: 16px;
+  contain: layout style;
 }
 
 .wx-map-header {
@@ -467,9 +468,9 @@
   z-index: 420;
 }
 
-/* Dark-purple cartographic transform applied ONLY to OSM basemap tiles (zero API keys) */
+/* Lightweight 2-op dark-purple cartographic transform applied ONLY to OSM basemap tiles */
 .wx-basemap-tiles {
-  filter: invert(100%) hue-rotate(205deg) brightness(86%) contrast(94%) saturate(65%);
+  filter: invert(93%) hue-rotate(200deg);
 }
 
 /* Leaflet dark styling harmony */
@@ -710,6 +711,7 @@
   border-radius: 14px;
   background: var(--wx-surface);
   padding: 22px;
+  contain: layout paint style;
   transition: opacity 180ms var(--wx-ease);
 }
 
@@ -888,6 +890,13 @@
   border: 1px solid var(--wx-line);
   border-radius: 14px;
   background: var(--wx-surface);
+  contain: layout paint style;
+}
+
+.wx-telemetry-section,
+.wx-daily-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
 }
 
 .wx-section-head {
@@ -1496,6 +1505,11 @@
   .wx-day-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.wx-low-power .wx-pin-pulse {
+  animation: none;
+  opacity: 0.35;
 }
 
 @media (prefers-reduced-motion: reduce) {

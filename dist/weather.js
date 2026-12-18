@@ -30,7 +30,15 @@
   const skyCanvas = byId('wx-sky-canvas');
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const isLowPower = reducedMotion.matches
+    || Boolean(navigator.connection?.saveData)
+    || (Number.isFinite(navigator.hardwareConcurrency) && navigator.hardwareConcurrency <= 4)
+    || (Number.isFinite(navigator.deviceMemory) && navigator.deviceMemory <= 4)
+    || window.innerWidth < 760;
   const snapshots = new Map();
+  const quickTemps = new Map();
+  let skyInView = true;
+  let tooltipParts = null;
 
   let favorites = loadJson(STORAGE_FAVS, []);
   let currentPlace = null;
@@ -299,7 +307,8 @@
       if (active) btn.setAttribute('aria-current', 'true');
 
       const snap = snapshots.get(item.name);
-      const cur = snap?.current || snap?.forecast?.[0];
+      const quick = quickTemps.get(item.name);
+      const cur = snap?.current || snap?.forecast?.[0] || quick;
       const tempText = cur && Number.isFinite(cur.temperature) ? fmtTemp(cur.temperature) : '…';
 
       if (cur && Number.isFinite(cur.temperature)) {
@@ -350,10 +359,17 @@
     return parts.join(' ');
   }
 
-  // Living Atmospheric Hero Canvas
+  // Living Atmospheric Hero Canvas (static 0%-CPU frame on low-end / calm skies; 24fps viewport-gated for live precip)
   let skyRaf = null;
   let skyParticles = [];
   let skyTheme = { mode: 'clear-day', isDay: true };
+  let lastSkyTick = 0;
+
+  if ('IntersectionObserver' in window && skyCanvas?.parentElement) {
+    new IntersectionObserver(entries => {
+      skyInView = entries.some(e => e.isIntersecting);
+    }, { rootMargin: '60px' }).observe(skyCanvas.parentElement);
+  }
 
   function updateSkyCanvas(conditionKey, isDay) {
     if (!skyCanvas) return;
@@ -369,99 +385,116 @@
     if (panel) panel.dataset.atmosphere = mode;
 
     const rect = skyCanvas.parentElement.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(240, rect.width);
-    const h = Math.max(240, rect.height);
-    skyCanvas.width = Math.floor(w * dpr);
-    skyCanvas.height = Math.floor(h * dpr);
+    const w = Math.max(240, Math.round(rect.width));
+    const h = Math.max(240, Math.round(rect.height));
+    // 1x resolution keeps canvas fill-rate ultra-light on low-end GPUs
+    skyCanvas.width = w;
+    skyCanvas.height = h;
     const ctx = skyCanvas.getContext('2d');
     if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const count = mode === 'rain' || mode === 'storm' ? 46 : mode === 'snow' ? 38 : mode === 'stars' ? 48 : 14;
+    const animatedMode = !isLowPower && !reducedMotion.matches && (mode === 'rain' || mode === 'storm' || mode === 'snow');
+    const count = mode === 'rain' || mode === 'storm' ? 24 : mode === 'snow' ? 22 : mode === 'stars' ? 32 : 6;
     skyParticles = Array.from({ length: count }, () => ({
       x: Math.random() * w,
       y: Math.random() * h,
-      r: 0.9 + Math.random() * (mode === 'cloudy' ? 42 : 2),
-      vx: mode === 'rain' || mode === 'storm' ? -1.4 : (Math.random() - 0.5) * 0.4,
-      vy: mode === 'rain' || mode === 'storm' ? 6.5 + Math.random() * 4 : mode === 'snow' ? 0.6 + Math.random() * 1 : 0.08,
+      r: 0.9 + Math.random() * (mode === 'cloudy' ? 46 : 1.7),
+      vx: mode === 'rain' || mode === 'storm' ? -1.4 : (Math.random() - 0.5) * 0.35,
+      vy: mode === 'rain' || mode === 'storm' ? 7 + Math.random() * 4 : mode === 'snow' ? 0.8 + Math.random() * 0.9 : 0,
       phase: Math.random() * Math.PI * 2
     }));
 
-    if (skyRaf) cancelAnimationFrame(skyRaf);
+    if (skyRaf) {
+      cancelAnimationFrame(skyRaf);
+      skyRaf = null;
+    }
 
-    let flashAlpha = 0;
-    const draw = () => {
+    const renderStatic = () => {
       ctx.clearRect(0, 0, w, h);
-
-      if (skyTheme.mode === 'sun') {
-        const g = ctx.createRadialGradient(w * 0.85, h * 0.12, 8, w * 0.85, h * 0.12, w * 0.65);
+      if (mode === 'sun') {
+        const g = ctx.createRadialGradient(w * 0.85, h * 0.12, 8, w * 0.85, h * 0.12, w * 0.62);
         g.addColorStop(0, 'rgba(207, 176, 237, 0.22)');
-        g.addColorStop(0.5, 'rgba(105, 54, 149, 0.12)');
+        g.addColorStop(0.5, 'rgba(105, 54, 149, 0.11)');
         g.addColorStop(1, 'rgba(25, 17, 32, 0)');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
-      } else if (skyTheme.mode === 'stars') {
+      } else if (mode === 'stars') {
+        ctx.fillStyle = 'rgba(245, 240, 250, 0.36)';
+        ctx.beginPath();
         skyParticles.forEach(p => {
-          p.phase += 0.025;
-          const a = 0.16 + 0.34 * Math.abs(Math.sin(p.phase));
-          ctx.fillStyle = `rgba(245, 240, 250, ${a.toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r * 0.65, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.moveTo(p.x + p.r * 0.6, p.y);
+          ctx.arc(p.x, p.y, p.r * 0.6, 0, Math.PI * 2);
         });
-      } else if (skyTheme.mode === 'rain' || skyTheme.mode === 'storm') {
-        ctx.strokeStyle = 'rgba(207, 176, 237, 0.28)';
+        ctx.fill();
+      } else if (mode === 'rain' || mode === 'storm') {
+        ctx.strokeStyle = 'rgba(207, 176, 237, 0.26)';
         ctx.lineWidth = 1.1;
         ctx.beginPath();
         skyParticles.forEach(p => {
           ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.x + p.vx * 1.8, p.y + p.vy * 1.8);
-          p.x += p.vx;
-          p.y += p.vy;
-          if (p.y > h + 16) { p.y = -16; p.x = Math.random() * (w + 40); }
+          ctx.lineTo(p.x + p.vx * 2.2, p.y + p.vy * 2.2);
         });
         ctx.stroke();
-
-        if (skyTheme.mode === 'storm') {
-          if (flashAlpha <= 0 && Math.random() < 0.004) flashAlpha = 0.22;
-          if (flashAlpha > 0) {
-            ctx.fillStyle = `rgba(225, 206, 248, ${flashAlpha.toFixed(3)})`;
-            ctx.fillRect(0, 0, w, h);
-            flashAlpha = Math.max(0, flashAlpha - 0.018);
-          }
-        }
-      } else if (skyTheme.mode === 'snow') {
-        ctx.fillStyle = 'rgba(245, 240, 250, 0.36)';
+      } else if (mode === 'snow') {
+        ctx.fillStyle = 'rgba(245, 240, 250, 0.32)';
+        ctx.beginPath();
         skyParticles.forEach(p => {
-          p.phase += 0.02;
-          p.x += Math.sin(p.phase) * 0.45;
-          p.y += p.vy;
-          if (p.y > h + 8) { p.y = -8; p.x = Math.random() * w; }
-          ctx.beginPath();
+          ctx.moveTo(p.x + p.r, p.y);
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fill();
         });
+        ctx.fill();
       } else {
         skyParticles.forEach(p => {
-          p.x += 0.14;
-          if (p.x > w + p.r * 2) p.x = -p.r * 2;
-          const g = ctx.createRadialGradient(p.x, p.y * 0.6, 2, p.x, p.y * 0.6, p.r * 1.6);
-          g.addColorStop(0, 'rgba(207, 176, 237, 0.075)');
+          const g = ctx.createRadialGradient(p.x, p.y * 0.55, 2, p.x, p.y * 0.55, p.r * 1.6);
+          g.addColorStop(0, 'rgba(207, 176, 237, 0.08)');
           g.addColorStop(1, 'rgba(207, 176, 237, 0)');
           ctx.fillStyle = g;
           ctx.beginPath();
-          ctx.arc(p.x, p.y * 0.6, p.r * 1.6, 0, Math.PI * 2);
+          ctx.arc(p.x, p.y * 0.55, p.r * 1.6, 0, Math.PI * 2);
           ctx.fill();
         });
       }
-
-      if (!reducedMotion.matches && !document.hidden) {
-        skyRaf = requestAnimationFrame(draw);
-      }
     };
 
-    draw();
+    renderStatic();
+    if (!animatedMode) return;
+
+    lastSkyTick = 0;
+    const tick = now => {
+      skyRaf = requestAnimationFrame(tick);
+      if (document.hidden || !skyInView || now - lastSkyTick < 42) return;
+      lastSkyTick = now;
+
+      ctx.clearRect(0, 0, w, h);
+      if (mode === 'rain' || mode === 'storm') {
+        ctx.strokeStyle = 'rgba(207, 176, 237, 0.28)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        for (let i = 0; i < skyParticles.length; i++) {
+          const p = skyParticles[i];
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x + p.vx * 2.1, p.y + p.vy * 2.1);
+          p.x += p.vx * 1.5;
+          p.y += p.vy * 1.5;
+          if (p.y > h + 16) { p.y = -16; p.x = Math.random() * (w + 30); }
+        }
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = 'rgba(245, 240, 250, 0.34)';
+        ctx.beginPath();
+        for (let i = 0; i < skyParticles.length; i++) {
+          const p = skyParticles[i];
+          p.phase += 0.04;
+          p.x += Math.sin(p.phase) * 0.6;
+          p.y += p.vy * 1.4;
+          if (p.y > h + 8) { p.y = -8; p.x = Math.random() * w; }
+          ctx.moveTo(p.x + p.r, p.y);
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
+    };
+    skyRaf = requestAnimationFrame(tick);
   }
 
   // Interactive 48-Hour Scrubbable SVG Meteogram
@@ -509,6 +542,8 @@
 
   let chartPoints = [];
   let chartWidth = 960;
+  let hourButtons = [];
+  let lastRenderedHour = -1;
 
   function renderMeteogram() {
     if (!chartSvg || !currentData?.hourly?.length) return;
@@ -545,7 +580,6 @@
       return { x: xAt(i), y: yAt(val), val, hour: h, index: i };
     });
 
-    // Smooth SVG path
     let lineD = `M ${chartPoints[0].x.toFixed(1)} ${chartPoints[0].y.toFixed(1)}`;
     for (let i = 1; i < chartPoints.length; i++) {
       const prev = chartPoints[i - 1];
@@ -555,7 +589,6 @@
     }
     const areaD = `${lineD} L ${chartPoints[chartPoints.length - 1].x.toFixed(1)} ${(pad.top + plotH).toFixed(1)} L ${chartPoints[0].x.toFixed(1)} ${(pad.top + plotH).toFixed(1)} Z`;
 
-    // Horizontal gridlines (4 steps)
     const gridSvg = [0, 0.33, 0.66, 1].map(t => {
       const y = pad.top + plotH * (1 - t);
       const v = minV + (maxV - minV) * t;
@@ -567,7 +600,6 @@
               <text x="${pad.left - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="wx-axis-label">${lbl}</text>`;
     }).join('');
 
-    // X-axis time labels (fewer on narrow mobile screens to stay crisp and uncrowded)
     const labelStep = W < 520 ? 12 : 6;
     const xTicksSvg = chartPoints.map((pt, i) => {
       const isMidnight = /T00:00/.test(pt.hour.time) && i > 0;
@@ -580,7 +612,6 @@
       return divider + label;
     }).join('');
 
-    // Subtle rain bars when on Rain tab
     const barsSvg = activeMetric === 'rain'
       ? chartPoints.map(pt => {
           const barW = Math.max(4, plotW / hours.length - 3);
@@ -607,13 +638,17 @@
       <circle id="wx-active-dot" cx="${activePt.x.toFixed(1)}" cy="${activePt.y.toFixed(1)}" r="5.5" fill="#191120" stroke="${cfg.stroke}" stroke-width="2.5"></circle>
     `;
 
-    selectChartHour(activeHourIndex, false);
+    selectChartHour(activeHourIndex, false, true);
   }
 
-  function selectChartHour(index, showTip = true) {
+  function selectChartHour(index, showTip = true, force = false) {
     if (!chartPoints.length) return;
     const clamped = Math.max(0, Math.min(chartPoints.length - 1, index));
+    if (!force && clamped === lastRenderedHour && (!showTip || !chartTooltip?.hidden)) return;
+
+    const prevIdx = activeHourIndex;
     activeHourIndex = clamped;
+    lastRenderedHour = clamped;
     const pt = chartPoints[clamped];
     const h = pt.hour;
     const cfg = METRIC_CONFIG[activeMetric] || METRIC_CONFIG.temperature;
@@ -637,22 +672,24 @@
       chartReadout.textContent = `${dayTag} · ${cfg.label}: ${cfg.format(pt.val)} · ${h.conditionLabel} · Rain ${Math.round(h.precipProb || 0)}% · Wind ${fmtWind(h.wind)} ${cardinalDir(h.windDir)}`;
     }
 
-    // Highlight matching hour chip in strip
-    if (hoursStrip) {
-      hoursStrip.querySelectorAll('button[data-hour-idx]').forEach(btn => {
-        btn.setAttribute('aria-pressed', String(Number(btn.dataset.hourIdx) === clamped));
-      });
-    }
+    // Toggle only the two affected hour buttons in O(1)
+    if (hourButtons[prevIdx]) hourButtons[prevIdx].setAttribute('aria-pressed', 'false');
+    if (hourButtons[clamped]) hourButtons[clamped].setAttribute('aria-pressed', 'true');
 
     if (chartTooltip && showTip && chartFrame) {
+      if (!tooltipParts) {
+        const tTitle = document.createElement('strong');
+        const tVal = document.createElement('span');
+        const tMeta = document.createElement('small');
+        chartTooltip.replaceChildren(tTitle, tVal, tMeta);
+        tooltipParts = { tTitle, tVal, tMeta };
+      }
       const pctX = (pt.x / chartWidth) * 100;
       chartTooltip.hidden = false;
       chartTooltip.style.left = `${Math.max(14, Math.min(86, pctX))}%`;
-      chartTooltip.innerHTML = `
-        <strong>${dayTag}</strong>
-        <span>${cfg.format(pt.val)} · ${h.conditionLabel}</span>
-        <small>Rain ${Math.round(h.precipProb || 0)}% · Wind ${fmtWind(h.wind)}</small>
-      `;
+      tooltipParts.tTitle.textContent = dayTag;
+      tooltipParts.tVal.textContent = `${cfg.format(pt.val)} · ${h.conditionLabel}`;
+      tooltipParts.tMeta.textContent = `Rain ${Math.round(h.precipProb || 0)}% · Wind ${fmtWind(h.wind)}`;
     }
   }
 
@@ -660,28 +697,33 @@
     if (!chartFrame || !chartPoints.length) return;
     const rect = chartFrame.getBoundingClientRect();
     const relX = ((clientX - rect.left) / rect.width) * chartWidth;
-    let nearest = 0;
-    let bestDist = Infinity;
-    for (let i = 0; i < chartPoints.length; i++) {
-      const d = Math.abs(chartPoints[i].x - relX);
-      if (d < bestDist) {
-        bestDist = d;
-        nearest = i;
-      }
-    }
+    const firstX = chartPoints[0].x;
+    const lastX = chartPoints[chartPoints.length - 1].x;
+    const ratio = lastX > firstX ? (relX - firstX) / (lastX - firstX) : 0;
+    const nearest = Math.max(0, Math.min(chartPoints.length - 1, Math.round(ratio * (chartPoints.length - 1))));
     selectChartHour(nearest, true);
   }
 
   if (chartFrame) {
     let dragging = false;
+    let scrubRaf = 0;
+    let pendingX = 0;
+    const scheduleScrub = clientX => {
+      pendingX = clientX;
+      if (scrubRaf) return;
+      scrubRaf = requestAnimationFrame(() => {
+        scrubRaf = 0;
+        scrubFromClientX(pendingX);
+      });
+    };
     chartFrame.addEventListener('pointerdown', e => {
       dragging = true;
       chartFrame.setPointerCapture?.(e.pointerId);
       scrubFromClientX(e.clientX);
     });
     chartFrame.addEventListener('pointermove', e => {
-      if (dragging || e.pointerType === 'mouse') scrubFromClientX(e.clientX);
-    });
+      if (dragging || e.pointerType === 'mouse') scheduleScrub(e.clientX);
+    }, { passive: true });
     chartFrame.addEventListener('pointerup', () => { dragging = false; });
     chartFrame.addEventListener('pointerleave', () => {
       dragging = false;
@@ -707,6 +749,7 @@
   function renderHoursStrip() {
     if (!hoursStrip || !currentData?.hourly?.length) return;
     const subset = currentData.hourly.slice(0, 12);
+    hourButtons = [];
     hoursStrip.replaceChildren(...subset.map((h, i) => {
       const li = document.createElement('li');
       const btn = document.createElement('button');
@@ -722,6 +765,7 @@
         ${rainTag}
       `;
       btn.addEventListener('click', () => selectChartHour(i, true));
+      hourButtons[i] = btn;
       li.append(btn);
       return li;
     }));
@@ -869,8 +913,16 @@
       `;
 
       btn.addEventListener('click', () => {
-        expandedDayDate = expandedDayDate === day.date ? null : day.date;
-        renderDailyForecast();
+        const willExpand = detail.hidden;
+        dailyList.querySelectorAll('.wx-day-trigger[aria-expanded="true"]').forEach(other => {
+          if (other !== btn) {
+            other.setAttribute('aria-expanded', 'false');
+            if (other.nextElementSibling) other.nextElementSibling.hidden = true;
+          }
+        });
+        btn.setAttribute('aria-expanded', String(willExpand));
+        detail.hidden = !willExpand;
+        expandedDayDate = willExpand ? day.date : null;
       });
 
       li.append(btn, detail);
@@ -1138,24 +1190,38 @@
     if (detail) loadPlace(detail);
   });
 
+  let resizeTimer = null;
   window.addEventListener('resize', () => {
-    if (currentData?.current) {
-      updateSkyCanvas(currentData.current.conditionKey, currentData.current.isDay);
-      renderMeteogram();
-    }
-  });
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (currentData?.current) {
+        updateSkyCanvas(currentData.current.conditionKey, currentData.current.isDay);
+        renderMeteogram();
+      }
+    }, 160);
+  }, { passive: true });
 
-  // Initial boot: render quick strip, load last city (or New York), and hydrate popular cities in background
-  renderQuickStrip();
-  const initialPlace = loadJson(STORAGE_LAST, null) || DEFAULT_CITIES[0];
-  loadPlace(initialPlace, { skipFly: false });
-
-  allQuickCities().forEach(async item => {
-    if (item.name.toLowerCase() === initialPlace.name.toLowerCase()) return;
+  async function hydrateQuickCities(skipName) {
+    const targets = allQuickCities().filter(c => c.name.toLowerCase() !== skipName.toLowerCase());
+    if (!targets.length) return;
     try {
-      const data = await apiGet({ lat: item.lat.toFixed(3), lon: item.lon.toFixed(3) });
-      snapshots.set(item.name, { ...data, _fetchedAt: Date.now() });
+      const batch = targets.map(c => `${c.lat.toFixed(2)},${c.lon.toFixed(2)}`).join(';');
+      const { items } = await apiGet({ batch });
+      if (!Array.isArray(items)) return;
+      targets.forEach((city, idx) => {
+        if (items[idx] && Number.isFinite(items[idx].temperature)) {
+          quickTemps.set(city.name, items[idx]);
+        }
+      });
       renderQuickStrip();
     } catch {}
+  }
+
+  // Initial boot: render quick strip, load active city first, then hydrate all other cities in 1 single batch call
+  renderQuickStrip();
+  const initialPlace = loadJson(STORAGE_LAST, null) || DEFAULT_CITIES[0];
+  loadPlace(initialPlace, { skipFly: false }).then(() => {
+    const schedule = window.requestIdleCallback || (fn => setTimeout(fn, 180));
+    schedule(() => hydrateQuickCities(initialPlace.name));
   });
 })();

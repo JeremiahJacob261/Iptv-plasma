@@ -106,18 +106,53 @@ async function handleRadarFrames(res) {
     const data = await readProvider('https://api.rainviewer.com/public/weather-maps.json', 6000);
     const host = typeof data.host === 'string' && data.host.startsWith('https://') ? data.host : 'https://tilecache.rainviewer.com';
     const past = Array.isArray(data.radar?.past)
-      ? data.radar.past.slice(-10).map(frame => ({ time: frame.time, path: frame.path, kind: 'past' }))
+      ? data.radar.past.slice(-6).map(frame => ({ time: frame.time, path: frame.path, kind: 'past' }))
       : [];
     const nowcast = Array.isArray(data.radar?.nowcast)
-      ? data.radar.nowcast.slice(0, 4).map(frame => ({ time: frame.time, path: frame.path, kind: 'forecast' }))
+      ? data.radar.nowcast.slice(0, 2).map(frame => ({ time: frame.time, path: frame.path, kind: 'forecast' }))
       : [];
     const frames = [...past, ...nowcast];
     if (!frames.length) throw new Error('No radar frames');
-    res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300');
+    res.setHeader('Cache-Control', 'public, s-maxage=180, stale-while-revalidate=360');
     return res.json({ provider: 'rainviewer', host, generated: data.generated || Math.floor(Date.now() / 1000), frames });
   } catch {
     res.setHeader('Cache-Control', 'public, s-maxage=60');
     return res.json({ provider: 'nexrad-fallback', frames: [] });
+  }
+}
+
+async function handleBatchCurrent(rawBatch, res) {
+  const pairs = rawBatch.split(';').slice(0, 12).map(pair => {
+    const [latStr, lonStr] = pair.split(',');
+    const lat = parseCoordinate(latStr, 90);
+    const lon = parseCoordinate(lonStr, 180);
+    return lat !== null && lon !== null ? [lat.toFixed(2), lon.toFixed(2)] : null;
+  }).filter(Boolean);
+
+  if (!pairs.length) return res.status(400).json({ error: 'Provide valid coordinates.' });
+
+  try {
+    const url = new URL('https://api.open-meteo.com/v1/forecast');
+    url.search = new URLSearchParams({
+      latitude: pairs.map(p => p[0]).join(','),
+      longitude: pairs.map(p => p[1]).join(','),
+      current: 'temperature_2m,weather_code,is_day'
+    });
+    const raw = await readProvider(url, 6000);
+    const rows = Array.isArray(raw) ? raw : [raw];
+    const items = rows.map(row => {
+      const cur = row?.current || {};
+      const cond = wmoToCondition(cur.weather_code ?? 2, cur.is_day ?? 1);
+      return {
+        temperature: Number.isFinite(cur.temperature_2m) ? cur.temperature_2m : null,
+        conditionKey: cond.key,
+        conditionLabel: cond.label
+      };
+    });
+    res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=1200');
+    return res.json({ items });
+  } catch {
+    return res.status(503).json({ error: 'Quick city temperatures are temporarily unavailable.' });
   }
 }
 
@@ -358,6 +393,10 @@ export default async function handler(req, res) {
 
   if (req.query.radar === '1') {
     return handleRadarFrames(res);
+  }
+
+  if (typeof req.query.batch === 'string') {
+    return handleBatchCurrent(req.query.batch, res);
   }
 
   if (typeof req.query.city === 'string') {
