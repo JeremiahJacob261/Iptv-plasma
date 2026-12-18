@@ -35,7 +35,7 @@ export default async function handler(req, res) {
     const result = await fetch(url, { headers, signal: AbortSignal.timeout(5000) });
     if (!result.ok) throw new Error('Could not read setting.');
     const [row] = await result.json();
-    return res.status(200).json({ enabled: row?.value === true });
+    return res.status(200).json({ enabled: row?.value !== false });
   } catch {
     return res.status(503).json({ error: 'Ad settings are temporarily unavailable.' });
   }

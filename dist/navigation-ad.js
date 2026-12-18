@@ -6,9 +6,9 @@
 
   try {
     const response = await fetch('/api/site-ads', { cache: 'no-store' });
-    if (!response.ok || (await response.json()).enabled !== true) return;
+    if (response.ok && (await response.json()).enabled === false) return;
   } catch {
-    return;
+    // Show ads by default when the toggle endpoint is unavailable.
   }
 
   const style = document.createElement('link');
