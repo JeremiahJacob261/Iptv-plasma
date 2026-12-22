@@ -166,3 +166,7 @@ body:has(#watch-player) .video-pane > .plasma-aads iframe { display: block; widt
  body:has(#watch-player) .video-pane > .plasma-aads { margin-top: 4px; padding-top: 4px; }
  body:has(#watch-player) .video-pane > .plasma-aads iframe { height: 75px !important; }
 }
+/* Leave room for the taller collapsed navigation and the full desktop banner. */
+@media (701px <= width < 1140px) {
+ body:has(#watch-player) .video-pane:has(> .plasma-aads:not([hidden])) #iptv-video { max-height: max(180px, calc(100dvh - 356px)); }
+}

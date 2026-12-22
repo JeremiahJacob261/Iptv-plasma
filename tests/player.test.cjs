@@ -150,7 +150,7 @@ test('same-station alternatives are tried without switching to a different chann
   let player=s.instances.at(-1);assert.equal(player.url,'https://example.com/blocked.m3u8');
   player.handlers.error(null,{fatal:true,type:'network',response:{code:403}});await tick();player=s.instances.at(-1);assert.match(player.url,/api\/stream/);
   player.handlers.error(null,{fatal:true,type:'network',response:{code:403}});await tick();player=s.instances.at(-1);assert.equal(player.url,'https://backup.example.com/live.m3u8');
-  assert.equal(d.querySelectorAll('#watch-player iframe').length,0);assert.equal(d.querySelector('#watch-player video').tagName,'VIDEO');
+  assert.equal(d.querySelectorAll('#watch-player iframe:not(.plasma-aads > iframe)').length,0);assert.equal(d.querySelector('#watch-player video').tagName,'VIDEO');
   d.querySelector('video').dispatchEvent(new s.w.Event('playing'));assert.equal(d.querySelector('video').dataset.loading,'false');assert.equal(d.querySelector('#current-channel').textContent,'Station');
  }finally{s.dom.window.close();}
 });
@@ -174,3 +174,20 @@ test('automatic channel skipping stops after five unsuccessful channels',async()
 test('startup timeout moves forward while stale timeout after playlist replacement cannot restart playback',async()=>{
  const s=setup(),d=s.w.document;try{await s.w.loadPlaylist('https://source.example/list.m3u');const original=s.w.setTimeout.bind(s.w);let timeout; s.w.setTimeout=(fn,ms,...args)=>ms===20000?(timeout=fn,42):original(fn,ms,...args);d.querySelector('.channel-play').click();await tick();assert.equal(typeof timeout,'function');timeout();await tick();assert.equal(d.querySelector('#current-channel').textContent,'Channel Two');const stale=timeout;await s.w.loadPlaylist('https://source.example/replacement.m3u');const count=s.instances.length;stale();await tick();assert.equal(s.instances.length,count);assert.equal(d.querySelector('video').hasAttribute('src'),false);}finally{s.dom.window.close();}
 });
+for(const enabled of [true,false]){
+ test('country playlist respects the ad toggle below the video (enabled='+enabled+')',async()=>{
+  const source='https://iptv-org.github.io/iptv/countries/al.m3u';
+  const {w}=setup({url:'https://player.example/iptv-player/?playlist='+encodeURIComponent(source)});
+  try{
+   await tick();
+   w.matchMedia=()=>({matches:false});
+   w.fetch=async()=>({ok:true,json:async()=>({enabled})});
+   await w.eval(fs.readFileSync('dist/navigation-ad.js','utf8'));
+   const ad=w.document.querySelector('#watch-player .video-pane > .plasma-aads');
+   assert.ok(ad);
+   assert.equal(ad.hidden,!enabled);
+   assert.equal(ad.querySelector('iframe').getAttribute('data-aa'),enabled?'2466166':null);
+   assert.ok(w.document.querySelectorAll('.plasma-aads, .plasma-page-ad').length<=2);
+  }finally{w.close();}
+ });
+}
